@@ -11,6 +11,7 @@
 #include <QUrl>
 #include <QUuid>
 
+#include "supplier/supplierregistry.h"
 #include "inventreeprofilemanager.h"
 
 InventreeSettingsDialog::InventreeSettingsDialog(QWidget *parent)
@@ -182,6 +183,9 @@ void InventreeSettingsDialog::loadConnectionProfile(const QString &profileName)
     }
 
     InvenTreeProfileManager::setCurrentInstanceUuid(ui->comboConnectionProfiles->currentData().toString());
+    for (auto &sup : SupplierRegistry::instance()->suppliers()) {
+        sup->loadSettings();
+    }
 
     m_settings.beginGroup(QStringLiteral("InvenTreeProfiles"));
     m_settings.beginGroup(ui->comboConnectionProfiles->currentData().toString());
