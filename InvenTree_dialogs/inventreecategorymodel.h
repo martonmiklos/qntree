@@ -2,56 +2,33 @@
 
 #include "gen_src/client/PartApi.h"
 #include <QAbstractItemModel>
+#include <QHash>
 
-class InvenTreeCategoryItem : public QObject
+class InvenTreeCategoryItem
 {
-    Q_OBJECT
 public:
-    InvenTreeCategoryItem(InvenTree::PartApi *api, InvenTree::Category category, InvenTreeCategoryItem *parentItem = nullptr);
+    explicit InvenTreeCategoryItem(const InvenTree::Category &category, InvenTreeCategoryItem *parentItem = nullptr);
+    ~InvenTreeCategoryItem();
+
     InvenTree::Category categoryData;
 
     void appendChild(InvenTreeCategoryItem *child);
-
-    InvenTreeCategoryItem *child(int row) {return m_childItems.at(row);}
-    InvenTreeCategoryItem *childByPk(int pk)
-    {
-        for (auto child : std::as_const(m_childItems)) {
-            if (child->categoryData.getPk() == pk)
-                return child;
-        }
-
-        return nullptr;
-    }
-
+    InvenTreeCategoryItem *child(int row) const {return m_childItems.value(row);}
+    InvenTreeCategoryItem *childByPk(int pk) const;
+    InvenTreeCategoryItem *findItemByPk(int pk);
     int childCount() const {return m_childItems.count();}
     int row() const;
-    InvenTreeCategoryItem *parentItem() {return m_parentItem;}
+    InvenTreeCategoryItem *parentItem() const {return m_parentItem;}
 
-    void fetchChilds();
-    bool areChildsFetched() const;
+    /// true if the item is known to have no subcategories without fetching them
+    bool isKnownLeaf() const;
 
-    QModelIndex index() const;
-    void setIndex(const QModelIndex &newIndex);
-
-    QModelIndex findIndexOfCategory(int pk, bool *found = nullptr) const;
-
-    bool hasChildPk(const int pk) const;
-
-    void setParentItem(InvenTreeCategoryItem *newParentItem);
+    bool childsFetched = false;
+    bool fetchInProgress = false;
 
 private:
     QList<InvenTreeCategoryItem *> m_childItems;
     InvenTreeCategoryItem *m_parentItem = nullptr;
-    InvenTree::PartApi *m_api = nullptr;
-    bool m_childsFetched = false;
-    bool m_fetchInProgress = false;
-    QModelIndex m_index;
-
-private slots:
-    void subCategoriesReceieved(InvenTree::PaginatedCategoryList summary);
-
-signals:
-    void childsFetched(int childCount);
 };
 
 class InvenTreeCategoryModel : public QAbstractItemModel
@@ -83,26 +60,34 @@ public:
     bool canFetchMore(const QModelIndex &parent) const override;
     void fetchMore(const QModelIndex &parent) override;
 
-    void fetchParentCategory(int pk);
-
+    /// Expands the tree down to the given category and selects it (asynchronously)
     void setSelectedPk(int pk);
 
     InvenTree::Category getCategoryByIndex(const QModelIndex &index);
 
 private slots:
-    void childItemsFetched(int childCount);
-    void parentCategoryFetchedForSelection(InvenTree::Category categoryData);
+    void categoryListReceived(InvenTree::PaginatedCategoryList summary);
+    void categoryListError();
+    void categoryRetrievedForSelection(InvenTree::Category categoryData);
+    void categoryRetrieveErrorForSelection();
 
 private:
     InvenTreeCategoryItem *m_rootItem = nullptr;
     InvenTree::PartApi *m_api = nullptr;
-    bool m_topLevelCategoriesFetched = false;
-    bool m_populatetreeToSelectedCategory = false;
 
-    int m_preSelectedPk = -1;
+    // child list requests in flight, keyed by the parent category pk (0 = top level)
+    QHash<int, InvenTreeCategoryItem *> m_pendingFetches;
 
-    void populateParentsRecursivelyToTop(int pk);
-    QList<int> m_categoryListToPopulate;
+    // category pks from the top level down to the category to be selected
+    QList<int> m_selectionPath;
+    // pk of the category whose details are being retrieved to build m_selectionPath, -1 if none
+    int m_pendingRetrievePk = -1;
+
+    InvenTreeCategoryItem *itemFromIndex(const QModelIndex &index) const;
+    QModelIndex indexForItem(InvenTreeCategoryItem *item) const;
+    void fetchChildren(InvenTreeCategoryItem *item);
+    void prependTreePathOf(InvenTreeCategoryItem *item);
+    void continueSelection();
 
 signals:
     void dataFetched();
