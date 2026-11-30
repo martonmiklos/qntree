@@ -8,17 +8,21 @@ CONFIG += c++17
 
 SOURCES += \
     ../../../InvenTree_dialogs/dialogselectinventreecategory.cpp \
+    ../../../InvenTree_dialogs/dialogselectinventreetreeitem.cpp \
     ../../../InvenTree_dialogs/inventreecategorymodel.cpp \
+    ../../../InvenTree_dialogs/inventreetreemodel.cpp \
     ../../../inventreecategorypathlineedit.cpp \
+    ../../../inventreepathlineedit.cpp \
     main.cpp
 
 HEADERS += \
     ../../../InvenTree_dialogs/dialogselectinventreecategory.h \
+    ../../../InvenTree_dialogs/dialogselectinventreetreeitem.h \
     ../../../InvenTree_dialogs/inventreecategorymodel.h \
-    ../../../inventreecategorypathlineedit.h
+    ../../../InvenTree_dialogs/inventreetreemodel.h \
+    ../../../inventreecategorypathlineedit.h \
+    ../../../inventreepathlineedit.h
 
-FORMS += \
-    ../../../InvenTree_dialogs/dialogselectinventreecategory.ui
 INCLUDEPATH += ../../../
 
 include(../../../gen_src/client/client.pri)

@@ -15,12 +15,14 @@ SOURCES += \
     InvenTree_dialogs/dialogselectinventreecompany.cpp \
     InvenTree_dialogs/dialogselectinventreepart.cpp \
     InvenTree_dialogs/dialogselectinventreestocklocation.cpp \
+    InvenTree_dialogs/dialogselectinventreetreeitem.cpp \
     InvenTree_dialogs/inventreecategorymodel.cpp \
     InvenTree_dialogs/inventreestocklocationmodel.cpp \
     InvenTree_dialogs/inventreetreemodel.cpp \
     db/config_db.cpp \
     dialog.cpp \
     inventreecategorypathlineedit.cpp \
+    inventreepathlineedit.cpp \
     inventreeprofilemanager.cpp \
     inventreestocklocationpathlineedit.cpp \
     inventreepartimportwizard.cpp \
@@ -61,12 +63,14 @@ HEADERS += \
     InvenTree_dialogs/dialogselectinventreecompany.h \
     InvenTree_dialogs/dialogselectinventreepart.h \
     InvenTree_dialogs/dialogselectinventreestocklocation.h \
+    InvenTree_dialogs/dialogselectinventreetreeitem.h \
     InvenTree_dialogs/inventreecategorymodel.h \
     InvenTree_dialogs/inventreestocklocationmodel.h \
     InvenTree_dialogs/inventreetreemodel.h \
     db/config_db.h \
     dialog.h \
     inventreecategorypathlineedit.h \
+    inventreepathlineedit.h \
     inventreeprofilemanager.h \
     inventreestocklocationpathlineedit.h \
     inventreepartimportwizard.h \
@@ -107,10 +111,8 @@ HEADERS += \
     wizard/wurthscandataextractor.h
 
 FORMS += \
-    InvenTree_dialogs/dialogselectinventreecategory.ui \
     InvenTree_dialogs/dialogselectinventreecompany.ui \
     InvenTree_dialogs/dialogselectinventreepart.ui \
-    InvenTree_dialogs/dialogselectinventreestocklocation.ui \
     dialog.ui \
     inventreepartimportwizard.ui \
     inventreesettingsdialog.ui \

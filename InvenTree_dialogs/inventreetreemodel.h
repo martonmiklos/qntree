@@ -1,255 +1,147 @@
 #pragma once
 
 #include <QAbstractItemModel>
+#include <QHash>
+#include <QList>
 
-
-
-class InvenTreeTreeItem : public QObject
+/**
+ * @brief Node of an InvenTreeTreeModel
+ * Holds the tree structure and the fetch state, the InvenTree specific data is stored in InvenTreeDataTreeItem.
+ */
+class InvenTreeTreeItem
 {
-    Q_OBJECT
 public:
-    InvenTreeTreeItem(InvenTreeTreeItem *parentItem = nullptr);
+    /**
+     * @param pk primary key of the node (0 for the invisible root)
+     * @param parentPk primary key of the parent node (0 for top level nodes)
+     * @param childCountHint number of children reported by the server, -1 if unknown
+     */
+    InvenTreeTreeItem(int pk, int parentPk, int childCountHint = -1);
+    virtual ~InvenTreeTreeItem();
 
-    virtual qint32 getPk() const = 0;
-    virtual void fetchChilds() = 0;
+    int pk() const {return m_pk;}
+    int parentPk() const {return m_parentPk;}
 
-    void appendChild(InvenTreeTreeItem *child)
-    {
-        child->setParentItem(this);
-        m_childItems.append(child);
-    }
+    void appendChild(InvenTreeTreeItem *child);
+    InvenTreeTreeItem *child(int row) const {return m_childItems.value(row);}
+    InvenTreeTreeItem *childByPk(int pk) const;
+    InvenTreeTreeItem *findItemByPk(int pk);
+    int childCount() const {return m_childItems.count();}
+    int row() const;
+    InvenTreeTreeItem *parentItem() const {return m_parentItem;}
 
-    InvenTreeTreeItem *child(int row)
-    {
-        return m_childItems.at(row);
-    }
+    /// true if the item is known to have no children without fetching them
+    bool isKnownLeaf() const;
 
-    InvenTreeTreeItem *childByPk(int pk)
-    {
-        for (auto child : std::as_const(m_childItems)) {
-            if (child->getPk() == pk)
-                return child;
-        }
+    bool childsFetched = false;
+    bool fetchInProgress = false;
 
-        return nullptr;
-    }
-
-    int childCount() const
-    {
-        return m_childItems.count();
-    }
-
-    int row() const
-    {
-        if (m_parentItem)
-            return m_parentItem->m_childItems.indexOf(const_cast<InvenTreeTreeItem*>(this));
-        return 0;
-    }
-
-    InvenTreeTreeItem *parentItem()
-    {
-        return m_parentItem;
-    }
-
-    bool areChildsFetched() const
-    {
-        return m_childsFetched;
-    }
-
-    QModelIndex index() const
-    {
-        return m_index;
-    }
-    void setIndex(const QModelIndex &newIndex)
-    {
-        m_index = newIndex;
-    }
-
-    QModelIndex findIndexOfItem(int pk, bool *found = nullptr) const
-    {
-        if (getPk() == pk)
-            return m_index;
-
-        for (const auto &child : m_childItems) {
-            bool found_ = false;
-            auto index = child->findIndexOfItem(pk, &found_);
-            if (found_) {
-                if (found)
-                    *found = found_;
-                return index;
-            }
-        }
-        return QModelIndex();
-    }
-
-    bool hasChildPk(const int pk) const
-    {
-        for (const auto &child : m_childItems) {
-            if (child->getPk() == pk)
-                return true;
-        }
-        return false;
-    }
-
-    void setParentItem(InvenTreeTreeItem *newParentItem)
-    {
-        setParent(newParentItem);
-        m_parentItem = newParentItem;
-    }
-
-protected:
-    QList<InvenTreeTreeItem*> m_childItems;
+private:
+    int m_pk = 0;
+    int m_parentPk = 0;
+    int m_childCountHint = -1;
+    QList<InvenTreeTreeItem *> m_childItems;
     InvenTreeTreeItem *m_parentItem = nullptr;
-    bool m_childsFetched = false;
-    bool m_fetchInProgress = false;
-    QModelIndex m_index;
-
-signals:
-    void childsFetched(int childCount);
 };
+
+template <typename T>
+class InvenTreeDataTreeItem : public InvenTreeTreeItem
+{
+public:
+    InvenTreeDataTreeItem(const T &data, int pk, int parentPk, int childCountHint = -1) :
+        InvenTreeTreeItem(pk, parentPk, childCountHint),
+        data(data)
+    {}
+
+    T data;
+};
+
+/// Parent pk of an InvenTree tree object (category, stock location, ...), 0 for top level objects
+template <typename T>
+int invenTreeParentPk(const T &object)
+{
+    if (!object.is_parent_Set() || object.getParent() <= 0)
+        return 0;
+    return object.getParent();
+}
 
 /**
  * @brief The InvenTreeTreeModel class
- * Provides abstract class to populate QTreeViews dynamically
- * It is capable to show a specific tree item and open recursively the model upwards
+ * Abstract model to populate QTreeViews dynamically from an InvenTree tree structure (categories, stock locations).
+ * It is capable to expand the tree down to a specific item and select it (setSelectedPk()).
+ *
+ * The API objects are usually shared with other users, so the subclasses forward every response
+ * to the base class, which validates it before attributing it to a pending request of this model.
+ *
+ * Subclasses must:
+ *  - implement requestChildren(), requestItem() and data() (at least for IsStructuralRole, PkRole and Qt::DisplayRole)
+ *  - forward the API responses to childrenReceived(), childrenRequestFailed(), itemReceived() and itemRequestFailed()
+ *  - call fetchTopLevel() from their constructor
  */
 class InvenTreeTreeModel : public QAbstractItemModel
 {
     Q_OBJECT
 
 public:
+    enum Roles {
+        IsStructuralRole = Qt::UserRole + 1,
+        PkRole,
+        FirstCustomRole ///< subclasses define their own roles from here
+    };
     explicit InvenTreeTreeModel(QObject *parent = nullptr);
+    ~InvenTreeTreeModel();
 
-    // Basic functionality:
-    QModelIndex index(int row, int column, const QModelIndex &parent = QModelIndex()) const override
-    {
-        if (!hasIndex(row, column, parent))
-            return QModelIndex();
+    QModelIndex index(int row, int column, const QModelIndex &parent = QModelIndex()) const override;
+    QModelIndex parent(const QModelIndex &index) const override;
 
-        InvenTreeTreeItem *parentItem;
-        if (!parent.isValid())
-            parentItem = m_rootItem;
-        else
-            parentItem = static_cast<InvenTreeTreeItem*>(parent.internalPointer());
+    int rowCount(const QModelIndex &parent = QModelIndex()) const override;
+    int columnCount(const QModelIndex &parent = QModelIndex()) const override;
 
-        InvenTreeTreeItem *childItem = parentItem->child(row);
-        if (childItem) {
-            auto index = createIndex(row, column, childItem);
-            childItem->setIndex(index);
-            return index;
-        }
-        return QModelIndex();
-    }
+    bool hasChildren(const QModelIndex &parent) const override;
 
-    QModelIndex parent(const QModelIndex &index) const override
-    {
-        if (!index.isValid())
-            return QModelIndex();
+    bool canFetchMore(const QModelIndex &parent) const override;
+    void fetchMore(const QModelIndex &parent) override;
 
-        InvenTreeTreeItem *childItem = static_cast<InvenTreeTreeItem*>(index.internalPointer());
-        InvenTreeTreeItem *parentItem = childItem->parentItem();
+    /// Expands the tree down to the given item and selects it (asynchronously)
+    void setSelectedPk(int pk);
+    void setVisiblePk(int pk) {setSelectedPk(pk);}
 
-        if (parentItem == m_rootItem)
-            return QModelIndex();
+protected:
+    /// Request the children of the given item from the server (parentPk == 0: top level items)
+    virtual void requestChildren(int parentPk) = 0;
+    /// Request a single item from the server (used to find the path of an item not yet in the tree)
+    virtual void requestItem(int pk) = 0;
 
-        return createIndex(parentItem->row(), 0, parentItem);
-    }
+    void fetchTopLevel();
 
-    int rowCount(const QModelIndex &parent = QModelIndex()) const override
-    {
-        InvenTreeTreeItem *parentItem;
-        if (parent.column() > 0)
-            return 0;
+    /// A child list arrived from the server, the model takes the ownership of the items
+    void childrenReceived(const QList<InvenTreeTreeItem *> &items);
+    void childrenRequestFailed(const QString &error);
+    /// A single item arrived from the server
+    void itemReceived(int pk, int parentPk);
+    void itemRequestFailed();
 
-        if (!parent.isValid())
-            parentItem = m_rootItem;
-        else
-            parentItem = static_cast<InvenTreeTreeItem*>(parent.internalPointer());
-
-        return parentItem->childCount();
-    }
-
-    bool hasChildren(const QModelIndex &parent) const override
-    {
-        auto item = static_cast<const InvenTreeTreeItem*>(parent.internalPointer());
-        if (item) {
-            if (!item->areChildsFetched())
-                return true;
-            return item->childCount() != 0;
-        }
-        return true;
-    }
-
-    bool canFetchMore(const QModelIndex &parent) const override
-    {
-        if (!parent.isValid())
-            return false;
-
-        InvenTreeTreeItem *item = static_cast<InvenTreeTreeItem*>(parent.internalPointer());
-        if (item)
-            return !item->areChildsFetched();
-        return false;
-    }
-
-    void fetchMore(const QModelIndex &parent) override
-    {
-        auto upper = static_cast<InvenTreeTreeItem*>(parent.internalPointer());
-        if (upper) {
-            connect(upper, &InvenTreeTreeItem::childsFetched, this, &InvenTreeTreeModel::childItemsFetched);
-            upper->fetchChilds();
-        }
-    }
-
-    void setVisiblePk(int pk)
-    {
-        m_preSelectedPk = pk;
-        if (m_rootItem->hasChildPk(pk)) {
-            // the selected category is a topmost category -> do nothing
-        } else {
-            // the selected category is not a topmost category -> start recursively selecting the parent categories
-            if (m_topLevelCategoriesFetched) {
-                populateParentsRecursivelyToTop(m_preSelectedPk);
-            } else {
-                // postpone recursive tree build until the top level categories are populated
-                m_populatetreeToSelectedCategory = true;
-            }
-        }
-    }
-
-private slots:
-    void childItemsFetched(int childCount)
-    {
-        auto parentItem = static_cast<InvenTreeTreeItem*>(this->sender());
-        disconnect(parentItem, &InvenTreeTreeItem::childsFetched, this, &InvenTreeTreeModel::childItemsFetched);
-        beginInsertRows(parentItem->index(), 0, childCount - 1);
-        endInsertRows();
-        if (m_listToPopulate.length()) {
-            for (int i = 0; i<parentItem->childCount(); i++) {
-                if (parentItem->child(i)->getPk() == m_listToPopulate.last()) {
-                    m_listToPopulate.takeLast();
-                    emit requestExpand(index(i, 0, parentItem->index()));
-                    if (m_listToPopulate.length() == 0)
-                        emit requestSelection(index(i, 0, parentItem->index()));
-                    break;
-                }
-            }
-        }
-        emit dataFetched();
-    }
+    InvenTreeTreeItem *itemFromIndex(const QModelIndex &index) const;
+    QModelIndex indexForItem(InvenTreeTreeItem *item) const;
 
 private:
     InvenTreeTreeItem *m_rootItem = nullptr;
-    bool m_topLevelCategoriesFetched = false;
-    bool m_populatetreeToSelectedCategory = false;
 
-    int m_preSelectedPk = -1;
+    // child list requests in flight, keyed by the parent pk (0 = top level)
+    QHash<int, InvenTreeTreeItem *> m_pendingFetches;
 
-    void populateParentsRecursivelyToTop(int pk);
-    QList<int> m_listToPopulate;
+    // pks from the top level down to the item to be selected
+    QList<int> m_selectionPath;
+    // pk of the item being retrieved to build m_selectionPath, -1 if none
+    int m_pendingRetrievePk = -1;
+
+    void fetchChildren(InvenTreeTreeItem *item);
+    void prependTreePathOf(InvenTreeTreeItem *item);
+    void continueSelection();
 
 signals:
     void dataFetched();
+    void fetchFailed(const QString &error);
     void requestExpand(const QModelIndex & index);
     void requestSelection(const QModelIndex & index);
-
 };
