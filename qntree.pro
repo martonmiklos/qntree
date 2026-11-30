@@ -97,6 +97,7 @@ HEADERS += \
     wizard/models/supplierattachmentactiondelegate.h \
     wizard/models/supplierattachmentsmodel.h \
     wizard/stocklinewidget.h \
+    wizard/tmescandataextractor.h \
     wizard/wizardpageattachments.h \
     wizard/wizardpageinventreesyncstatus.h \
     wizard/wizardpagepartdetails.h \
@@ -104,7 +105,8 @@ HEADERS += \
     wizard/wizardpageselectpartcreationmode.h \
     wizard/wizardpagestockandpricing.h \
     wizard/wizardpagesummary.h \
-    wizard/wizardpagesupplierdataenter.h
+    wizard/wizardpagesupplierdataenter.h \
+    wizard/wurthscandataextractor.h
 
 FORMS += \
     InvenTree_dialogs/dialogselectinventreecategory.ui \

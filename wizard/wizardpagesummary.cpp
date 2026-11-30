@@ -14,10 +14,15 @@ WizardPageSummary::WizardPageSummary(InvenTreePartImportWizard *parent)
 
 void WizardPageSummary::update()
 {
+
     QString summary;
-    summary.append(m_wizard->m_partDetailsPage->summary());
-    summary.append(m_wizard->m_attachmentsPage->summary());
-    summary.append(m_wizard->m_stockAndPricingPage->summary());
+    if (m_wizard->m_partSelectionModePage->onlyStockAddSelected()) {
+        summary.append(m_wizard->m_partSelectionModePage->summary());
+    } else {
+        summary.append(m_wizard->m_partDetailsPage->summary());
+        summary.append(m_wizard->m_attachmentsPage->summary());
+        summary.append(m_wizard->m_stockAndPricingPage->summary());
+    }
     ui->labelSummary->setText(summary);
 }
 

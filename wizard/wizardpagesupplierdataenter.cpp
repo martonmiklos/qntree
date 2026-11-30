@@ -8,6 +8,9 @@
 #include <QThread>
 
 #include "wizardpagestockandpricing.h"
+#include "inventreepartuploader.h"
+#include "tmescandataextractor.h"
+#include "wurthscandataextractor.h"
 
 #include "../supplier/supplierregistry.h"
 #include "../supplier/supplierpart.h"
@@ -32,7 +35,7 @@ WizardPageSupplierDataEnter::WizardPageSupplierDataEnter(InvenTreePartImportWiza
 
 WizardPageSupplierDataEnter::~WizardPageSupplierDataEnter()
 {
-    m_partDataError = true;
+    m_supplierPartRetriveFailed = true;
     delete ui;
 }
 
@@ -49,68 +52,58 @@ bool WizardPageSupplierDataEnter::isComplete() const
 
 bool WizardPageSupplierDataEnter::validatePage()
 {
-    QString partNumber = ui->lineEditPartNumber->text().trimmed();
+    QString scannedData = ui->lineEditPartNumber->text().trimmed();
     qreal scannedQuantity = 0;
     bool hasScannedQuantity = false;
 
-    // Würth labels use 061P<part number>Q<quantity>1T<additional data>[)>].
-    // The final [)>] is the barcode marker; the data after 1T is not needed here.
-    static const QRegularExpression wurthBarcodePattern(
-        QStringLiteral("^061P(.+?)Q([0-9]+)1T.*\\[\\)>\\]$")
-    );
-    const QRegularExpressionMatch wurthMatch = wurthBarcodePattern.match(partNumber);
-    if (wurthMatch.hasMatch()) {
-        partNumber = wurthMatch.captured(1);
-        scannedQuantity = wurthMatch.captured(2).toDouble();
+    QString partnumber = scannedData;
+
+    if (TMEScanDataExtractor::extractData(scannedData, scannedQuantity, partnumber) ||
+        WurthScanDataExtractor::extractData(scannedData, scannedQuantity, partnumber)) {
         hasScannedQuantity = true;
     }
 
     m_selectedSupplier = SupplierRegistry::instance()->getSupplierByUId(ui->comboBoxSupplier->currentData().toString());
-    connect(m_selectedSupplier, &AbstractSupplier::supplierPartRetrived, this, [=](SupplierPart &part) {
+    const QMetaObject::Connection supplierPartQuery = connect(m_selectedSupplier, &AbstractSupplier::supplierPartRetrived, this, [=](SupplierPart &part) {
         m_partDataRetrived = true;
         m_wizard->setSelectedPart(part);
         if (hasScannedQuantity) {
             m_wizard->m_selectedPart.setQuantity(scannedQuantity);
+            m_wizard->m_partSelectionModePage->setQuantity(scannedQuantity);
         }
     });
 
-    connect(m_selectedSupplier, &AbstractSupplier::partNotFound, this, [=]() {
+    const QMetaObject::Connection supplierPartNotFound = connect(m_selectedSupplier, &AbstractSupplier::partNotFound, this, [=]() {
         ui->labelMessage->setText(tr("The searched part not found at the supplier"));
         ui->lineEditPartNumber->setFocus();
         ui->lineEditPartNumber->selectAll();
-        m_partDataError = true;
+        m_supplierPartRetriveFailed = true;
     });
 
-    connect(m_selectedSupplier, &AbstractSupplier::error, this, [=](const QString &error) {
+    const QMetaObject::Connection supplierPartError = connect(m_selectedSupplier, &AbstractSupplier::error, this, [=](const QString &error) {
         ui->labelMessage->setText(tr("Search error: %1").arg(error));
-         m_partDataError = true;
+         m_supplierPartRetriveFailed = true;
     });
 
-    connect(m_selectedSupplier, &AbstractSupplier::partNotFound, this, [=]() {
-        m_partDataError = true;
-        ui->labelMessage->setText(tr("No part data found for the %1 partnumber").arg(ui->lineEditPartNumber->text()));
-    });
+    m_supplierPartRetriveFailed = false;
+    m_partDataRetrived = false;
+    m_selectedSupplier->retrivePart(partnumber);
 
-    m_selectedSupplier->retrivePart(partNumber);
-
-    connect(m_wizard->currencyApi(), &InvenTree::CurrencyApi::currencyExchangeRetrieveSignal, this, [=](InvenTree::CurrencyExchange summary) {
+    const QMetaObject::Connection currencyQuery = connect(m_wizard->currencyApi(), &InvenTree::CurrencyApi::currencyExchangeRetrieveSignal, this, [=](InvenTree::CurrencyExchange summary) {
         // TODO
         m_currenciesRetrived = true;
     });
-    m_wizard->currencyApi()->currencyExchangeRetrieve();
-
-    m_partDataRetrived = false;
-    m_partDataError = false;
     m_currenciesRetrived = false;
+    m_wizard->currencyApi()->currencyExchangeRetrieve();
 
     int counter = 0, dotCounter = 0;
     ui->labelMessage->setText(tr("Keep calm retriving data"));
-    while (!m_partDataRetrived && !m_partDataError) {
+    while (!m_partDataRetrived && !m_supplierPartRetriveFailed) {
         if (m_partDataRetrived) {
             return true;
         }
 
-        if (m_partDataError) {
+        if (m_supplierPartRetriveFailed) {
             return false;
         }
         QThread::msleep(50);
@@ -128,13 +121,135 @@ bool WizardPageSupplierDataEnter::validatePage()
             ui->labelMessage->setText(tr("Keep calm retriving data") + dotText);
         }
     }
+    disconnect(supplierPartQuery);
+    disconnect(supplierPartNotFound);
+    disconnect(supplierPartError);
+    disconnect(currencyQuery);
+
+    if (m_supplierPartRetriveFailed) {
+        return false;
+    }
+
+    // Check whether this supplier SKU is already present in InvenTree.
+    ui->labelMessage->setText(tr("Check if supplier part with with %1 supplier PN exists").arg(m_wizard->m_selectedPart.name()));
+    bool supplierPartCheckFinished = false;
+    bool supplierPartExists = false;
+    int existingPartPk = -1;
+    QString supplierPartCheckError;
+    const QMetaObject::Connection partListConnection = connect(m_wizard->companyApi(), &InvenTree::CompanyApi::companyPartListSignal, this,
+            [&](InvenTree::PaginatedSupplierPartList summary) {
+        const auto results = summary.getResults();
+        supplierPartExists = !results.isEmpty();
+        if (supplierPartExists) {
+            existingPartPk = results.first().getPart();
+        }
+        supplierPartCheckFinished = true;
+    });
+
+    const QMetaObject::Connection partListErrorConnection = connect(m_wizard->companyApi(), &InvenTree::CompanyApi::companyPartListSignalError, this,
+            [&](InvenTree::PaginatedSupplierPartList, QNetworkReply::NetworkError, const QString &error) {
+        supplierPartCheckError = error;
+        supplierPartCheckFinished = true;
+    });
+
+    m_wizard->companyApi()->companyPartList(
+        1, ::InvenTree::OptionalParam<QString>(), ::InvenTree::OptionalParam<QString>(m_wizard->m_selectedPart.name()),
+        ::InvenTree::OptionalParam<bool>(), ::InvenTree::OptionalParam<qint32>(),
+        ::InvenTree::OptionalParam<bool>(), ::InvenTree::OptionalParam<qint32>(),
+        ::InvenTree::OptionalParam<bool>(), ::InvenTree::OptionalParam<qint32>(),
+        ::InvenTree::OptionalParam<bool>(), ::InvenTree::OptionalParam<qint32>(),
+        ::InvenTree::OptionalParam<QString>(), ::InvenTree::OptionalParam<qint32>(),
+        ::InvenTree::OptionalParam<bool>(), ::InvenTree::OptionalParam<bool>(),
+        ::InvenTree::OptionalParam<bool>(), ::InvenTree::OptionalParam<QString>(),
+        ::InvenTree::OptionalParam<qint32>(m_wizard->m_startPage->selectedSupplier()->invenTreeId()));
+
+    while (!supplierPartCheckFinished) {
+        QThread::msleep(50);
+        QCoreApplication::processEvents();
+    }
+    disconnect(partListConnection);
+    disconnect(partListErrorConnection);
+
+    if (!supplierPartCheckError.isEmpty()) {
+        ui->labelMessage->setText(tr("Could not check existing supplier parts: %1").arg(supplierPartCheckError));
+        return false;
+    }
+    m_wizard->m_partSelectionModePage->setAddOnlyStockVisible(supplierPartExists);
+
+    if (supplierPartExists && existingPartPk > 0) {
+        m_wizard->m_partSelectionModePage->setTargetPart(existingPartPk);
+        // set the part or part category's default location as target
+        bool partDetailsReceived = false;
+        int defaultLocationPk = -1;
+        const QMetaObject::Connection partDetailsConnection = connect(m_wizard->partApi(), &InvenTree::PartApi::partRetrieveSignal, this,
+                [&](InvenTree::Part part) {
+            partDetailsReceived = true;
+            if (part.is_default_location_Set())
+                defaultLocationPk = part.getDefaultLocation();
+
+            if (defaultLocationPk <= 0 && part.is_category_default_location_Set())
+                defaultLocationPk = part.getCategoryDefaultLocation();
+
+            if (part.is_units_Set())
+                m_wizard->m_partSelectionModePage->setQuantityUnit(part.getUnits());
+            else
+                m_wizard->m_partSelectionModePage->setQuantityUnit(tr("pcs."));
+        });
+        const QMetaObject::Connection partDetailsErrorConnection = connect(m_wizard->partApi(), &InvenTree::PartApi::partRetrieveSignalError, this,
+                [&](InvenTree::Part, QNetworkReply::NetworkError, const QString &error) {
+            supplierPartCheckError = error;
+            partDetailsReceived = true;
+        });
+        m_wizard->partApi()->partRetrieve(existingPartPk);
+        while (!partDetailsReceived) {
+            QThread::msleep(50);
+            QCoreApplication::processEvents();
+        }
+        disconnect(partDetailsConnection);
+        disconnect(partDetailsErrorConnection);
+
+        if (!supplierPartCheckError.isEmpty()) {
+            ui->labelMessage->setText(tr("Could not load the part's default stock location: %1").arg(supplierPartCheckError));
+            return false;
+        }
+
+        if (defaultLocationPk > 0) {
+            bool locationReceived = false;
+            const QMetaObject::Connection locationConnection = connect(m_wizard->stockApi(), &InvenTree::StockApi::stockLocationRetrieveSignal, this,
+                    [&](InvenTree::Location location) {
+                m_wizard->m_stockAndPricingPage->setInitialStockLocation(location);
+                QString locationName = location.getName();
+                if (!location.getDescription().isEmpty() && location.getDescription() != location.getName())
+                    locationName = QString("%1 (%2)").arg(locationName, location.getDescription());
+
+                m_wizard->m_partSelectionModePage->setTargetLocation(defaultLocationPk, locationName, location.getPathstring());
+                locationReceived = true;
+            });
+            const QMetaObject::Connection locationErrorConnection = connect(m_wizard->stockApi(), &InvenTree::StockApi::stockLocationRetrieveSignalError, this,
+                    [&](InvenTree::Location, QNetworkReply::NetworkError, const QString &error) {
+                supplierPartCheckError = error;
+                locationReceived = true;
+            });
+            m_wizard->stockApi()->stockLocationRetrieve(defaultLocationPk, true);
+            while (!locationReceived) {
+                QThread::msleep(50);
+                QCoreApplication::processEvents();
+            }
+            disconnect(locationConnection);
+            disconnect(locationErrorConnection);
+            if (!supplierPartCheckError.isEmpty()) {
+                ui->labelMessage->setText(tr("Could not load the default stock location: %1").arg(supplierPartCheckError));
+                return false;
+            }
+        }
+    }
 
     if (m_partDataRetrived) {
         ui->labelMessage->clear();
         m_wizard->m_stockAndPricingPage->resetStockLines(m_wizard->m_selectedPart.quantity());
     }
 
-    return !m_partDataError;
+    return !m_supplierPartRetriveFailed;
 }
 
 void WizardPageSupplierDataEnter::update()

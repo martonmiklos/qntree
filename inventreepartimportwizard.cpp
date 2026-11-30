@@ -128,6 +128,7 @@ void InvenTreePartImportWizard::initNewInvenTreePart(InvenTree::Part *part)
             'component': True,
             'purchaseable': True,
         })*/
+
     part->fromJson(QString()); // reset all fields
     part->setName(m_selectedPart.name());
     part->setDescription(m_selectedPart.description());
@@ -176,17 +177,23 @@ void InvenTreePartImportWizard::initNewSupplierPart(int partPk, int mfrPart, Inv
 
 void InvenTreePartImportWizard::initStockItems(int partPk, QList<InvenTree::StockItem> *items, int *defaultLocationId)
 {
-    for (auto &sl : m_stockAndPricingPage->m_stockLines) {
-        if (sl->create()) {
-            InvenTree::StockItem siOut;
-            siOut.setPart(partPk);
-            siOut.setLocation(sl->selectedLocationPk());
-            siOut.setQuantity(sl->quantity());
-            siOut.setNotes(sl->m_notes);
-            items->append(siOut);
+    if (m_partSelectionModePage->onlyStockAddSelected()) {
+        InvenTree::StockItem siOut;
+        m_partSelectionModePage->initStockItem(&siOut);
+        items->append(siOut);
+    } else {
+        for (auto &sl : m_stockAndPricingPage->m_stockLines) {
+            if (sl->create()) {
+                InvenTree::StockItem siOut;
+                siOut.setPart(partPk);
+                siOut.setLocation(sl->selectedLocationPk());
+                siOut.setQuantity(sl->quantity());
+                siOut.setNotes(sl->m_notes);
+                items->append(siOut);
 
-            if (sl->isDefaultLocation() && defaultLocationId)
-                *defaultLocationId = sl->selectedLocationPk();
+                if (sl->isDefaultLocation() && defaultLocationId)
+                    *defaultLocationId = sl->selectedLocationPk();
+            }
         }
     }
 }
@@ -255,6 +262,7 @@ void InvenTreePartImportWizard::on_InvenTreePartImportWizard_currentIdChanged(in
     } else if (newId == Summary) {
         m_summaryPage->update();
     } else if (newId == UploadPage) {
+        m_uploader->setOnlyStockItemAdd(m_partSelectionModePage->onlyStockAddSelected());
         m_uploadPage->reset();
         m_uploader->start();
     }

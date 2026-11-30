@@ -4,6 +4,7 @@
 #include "inventreepartimportwizardpage.h"
 #include "supplier/supplierpart.h"
 #include "wizard/models/pricebreaksmodel.h"
+#include "gen_src/client/Location.h"
 
 class StockLineWidget;
 
@@ -25,6 +26,7 @@ public:
     QString summary() const override;
 
     void resetStockLines(qreal initialQty = 0);
+    void setInitialStockLocation(const InvenTree::Location &location);
 
 private:
     qreal totalQuantity() const;

@@ -114,6 +114,12 @@ void WizardPageStockAndPricing::resetStockLines(qreal initialQty)
     }
 }
 
+void WizardPageStockAndPricing::setInitialStockLocation(const InvenTree::Location &location)
+{
+    if (!m_stockLines.isEmpty())
+        m_stockLines.first()->selectLocation(location);
+}
+
 qreal WizardPageStockAndPricing::totalQuantity() const
 {
     qreal ret = 0;

@@ -60,19 +60,32 @@ void InvenTreePartUploader::downloadToTempFile(const QString &sourceUrl, const Q
 
 void InvenTreePartUploader::start()
 {
-    emit stateChanged(Idle, CreatePart);
+    if (m_addOnlyStockItem) {
+        emit stateChanged(Idle, CreatePart, true);
+        emit stateChanged(CreatePart, CreateManufacturerPart, true);
+        emit stateChanged(CreateManufacturerPart, CreateSupplierPart, true);
+        emit stateChanged(CreateSupplierPart, SetDefaultSupplierPart, true);
+        emit stateChanged(SetDefaultSupplierPart, UploadPartImage, true);
+        m_part.setPk(m_wizard->m_partSelectionModePage->selectedTargetStockLocation());
+        createStockItems();
+    } else {
+        m_wizard->initNewInvenTreePart(&m_part);
+        emit stateChanged(Idle, CreatePart);
+        connect(m_wizard->partApi(), &InvenTree::PartApi::partCreateSignal, this, &InvenTreePartUploader::partCreated);
+        connect(m_wizard->partApi(), &InvenTree::PartApi::partCreateSignalError, this, &InvenTreePartUploader::partCreateError);
 
-    m_wizard->initNewInvenTreePart(&m_part);
-
-    connect(m_wizard->partApi(), &InvenTree::PartApi::partCreateSignal, this, &InvenTreePartUploader::partCreated);
-    connect(m_wizard->partApi(), &InvenTree::PartApi::partCreateSignalError, this, &InvenTreePartUploader::partCreateError);
-
-    m_wizard->partApi()->partCreate(m_part);
+        m_wizard->partApi()->partCreate(m_part);
+    }
 }
 
 quint32 InvenTreePartUploader::partPk() const
 {
     return m_part.getPk();
+}
+
+void InvenTreePartUploader::setOnlyStockItemAdd(bool onlyAddStockItem)
+{
+    m_addOnlyStockItem = onlyAddStockItem;
 }
 
 void InvenTreePartUploader::partCreateError(InvenTree::Part , QNetworkReply::NetworkError, const QString &error_str)
@@ -207,11 +220,8 @@ void InvenTreePartUploader::imageUploadError(InvenTree::Part summary, QNetworkRe
     emit stateFailed(UploadPartImage, error_str);
 }
 
-void InvenTreePartUploader::imageUploaded(InvenTree::Part summary)
+void InvenTreePartUploader::createStockItems()
 {
-    Q_UNUSED(summary)
-    disconnect(m_wizard->partApi(), nullptr, this, nullptr);
-
     QList<InvenTree::StockItem> items;
     m_defaultLocationId = -1;
     m_wizard->initStockItems(m_part.getPk(), &items, &m_defaultLocationId);
@@ -229,6 +239,14 @@ void InvenTreePartUploader::imageUploaded(InvenTree::Part summary)
     }
 }
 
+void InvenTreePartUploader::imageUploaded(InvenTree::Part summary)
+{
+    Q_UNUSED(summary)
+    disconnect(m_wizard->partApi(), nullptr, this, nullptr);
+
+    createStockItems();
+}
+
 void InvenTreePartUploader::stockItemCreateError(QList<InvenTree::StockItem> summary, QNetworkReply::NetworkError error_type, const QString &error_str)
 {
     Q_UNUSED(summary)
@@ -242,15 +260,21 @@ void InvenTreePartUploader::stockItemCreated(QList<InvenTree::StockItem> summary
     m_stockItemCreationLeft--;
     if (m_stockItemCreationLeft == 0) {
         disconnect(m_wizard->stockApi(), nullptr, this, nullptr);
-
-        if (m_defaultLocationId != -1) {
-            connect(m_wizard->partApi(), &InvenTree::PartApi::partPartialUpdateSignal, this, &InvenTreePartUploader::defaultStockLocationSet);
-            connect(m_wizard->partApi(), &InvenTree::PartApi::partPartialUpdateSignalError, this, &InvenTreePartUploader::defaultStockLocationSetError);
-            InvenTree::PatchedPart p;
-            p.setDefaultLocation(m_defaultLocationId);
-            m_wizard->partApi()->partPartialUpdate(m_part.getPk(), InvenTree::OptionalParam<InvenTree::PatchedPart>(p));
+        if (m_addOnlyStockItem) {
+            emit stateChanged(AddStockItems, CreateParameters, true);
+            emit stateChanged(CreateParameters, SetupSuppliersAndPricing, true);
+            emit stateChanged(SetupSuppliersAndPricing, UploadFiles, true);
+            emit stateChanged(UploadFiles, Finished, true);
         } else {
-            createParameters();
+            if (m_defaultLocationId != -1) {
+                connect(m_wizard->partApi(), &InvenTree::PartApi::partPartialUpdateSignal, this, &InvenTreePartUploader::defaultStockLocationSet);
+                connect(m_wizard->partApi(), &InvenTree::PartApi::partPartialUpdateSignalError, this, &InvenTreePartUploader::defaultStockLocationSetError);
+                InvenTree::PatchedPart p;
+                p.setDefaultLocation(m_defaultLocationId);
+                m_wizard->partApi()->partPartialUpdate(m_part.getPk(), InvenTree::OptionalParam<InvenTree::PatchedPart>(p));
+            } else {
+                createParameters();
+            }
         }
     }
 }
@@ -281,8 +305,8 @@ void InvenTreePartUploader::createParameters()
             // FIXME m_wizard->partApi()->parameter(p);
         }
     } else {*/
-        setupPricing();
-   //}
+    setupPricing();
+    //}
 }
 /*
 void InvenTreePartUploader::partParameterCreateError(InvenTree::PartParameter summary, QNetworkReply::NetworkError error_type, const QString &error_str)

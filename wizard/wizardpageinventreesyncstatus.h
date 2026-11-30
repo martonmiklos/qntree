@@ -26,7 +26,7 @@ private:
     QMap<InvenTreePartUploader::State, QLabel*> m_resultLabelMap;
 
 public slots:
-    void stateChanged(InvenTreePartUploader::State old, InvenTreePartUploader::State newState);
+    void stateChanged(InvenTreePartUploader::State old, InvenTreePartUploader::State newState, bool skipped);
     void stateError(InvenTreePartUploader::State old, const QString &error);
 };
 

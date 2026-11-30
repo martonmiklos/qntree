@@ -31,7 +31,7 @@ private:
     AbstractSupplier *m_selectedSupplier = nullptr;
 
     bool m_partDataRetrived = false;
-    bool m_partDataError = false;
+    bool m_supplierPartRetriveFailed = false;
     bool m_currenciesRetrived = false;
 };
 

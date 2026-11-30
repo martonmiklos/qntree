@@ -23,9 +23,10 @@ public:
     explicit InvenTreePartUploader(InvenTreePartImportWizard *parent = nullptr);
     void start();
     quint32 partPk() const;
+    void setOnlyStockItemAdd(bool onlyAddStockItem);
 
 signals:
-    void stateChanged(InvenTreePartUploader::State oldState, InvenTreePartUploader::State newState);
+    void stateChanged(InvenTreePartUploader::State oldState, InvenTreePartUploader::State newState, bool skipped = false);
     void stateFailed(InvenTreePartUploader::State state, const QString &error);
 
 private:
@@ -42,6 +43,7 @@ private:
     int m_paramsCreationLeft = 0;
     int m_priceBreakLeft = 0;
     int m_attachmentsLeft = 0;
+    bool m_addOnlyStockItem = false;
 
     void createParameters();
     void setupPricing();
@@ -55,6 +57,8 @@ private:
     
     void createManufacturerPart();
     
+    void createStockItems();
+
 private slots:
     void partCreated(InvenTree::Part summary);
     void partCreateError(InvenTree::Part summary, QNetworkReply::NetworkError error_type, const QString &error_str);

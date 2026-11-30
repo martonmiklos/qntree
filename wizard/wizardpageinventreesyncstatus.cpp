@@ -44,13 +44,17 @@ void WizardPageInvenTreeSyncStatus::reset()
     }
 }
 
-void WizardPageInvenTreeSyncStatus::stateChanged(InvenTreePartUploader::State old, InvenTreePartUploader::State newState)
+void WizardPageInvenTreeSyncStatus::stateChanged(InvenTreePartUploader::State old, InvenTreePartUploader::State newState, bool skipped)
 {
     if (!m_resultLabelMap.contains(old))
         return;
     auto label = m_resultLabelMap[old];
-    if (label)
-        label->setText(tr("Done"));
+    if (label) {
+        if (skipped)
+            label->setText(tr("Skipped"));
+        else
+            label->setText(tr("Done"));
+    }
 
     if (newState == InvenTreePartUploader::Finished) {
         if (m_wizard->m_summaryPage->ui->checkBoxOpenInInvenTree->isChecked()) {
