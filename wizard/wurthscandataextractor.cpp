@@ -1,0 +1,5 @@
+#include "wurthscandataextractor.h"
+
+
+
+

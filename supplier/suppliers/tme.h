@@ -11,7 +11,7 @@ class TME : public AbstractSupplier
     Q_OBJECT
 public:
     explicit TME(QObject *parent = nullptr);
-    void retrivePart(const QString &partNumber) override;
+    void retrivePart(const QString &tmePn) override;
     int pnLengthLimit() const override;
 
     void loadSettings() override;

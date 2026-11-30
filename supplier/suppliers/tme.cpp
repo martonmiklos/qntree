@@ -47,20 +47,10 @@ void TME::saveSettings()
     m_settings.endGroup();
 }
 
-void TME::retrivePart(const QString &userData)
+void TME::retrivePart(const QString &pn)
 {
-    QString partNumber = userData;
-    static QRegularExpression bigQrRe("QTY:([0-9]*)\\sPN:([^\\s]*)\\s(.*)PO:([^\\s]*).*");
-    auto matches = bigQrRe.match(userData);
-    if (matches.hasMatch()) {
-        m_isQrDataBeingScanned = true;
-        m_qtyFromQr = matches.captured(1).toDouble();
-        partNumber = matches.captured(2);
-        m_poFromQr = matches.captured(3);        
-    }
-
     QList<QPair<QString, QString>> params;
-    params.append(QPair<QString,QString>("SymbolList%5B0%5D", QUrl::toPercentEncoding(partNumber)));
+    params.append(QPair<QString,QString>("SymbolList%5B0%5D", QUrl::toPercentEncoding(pn)));
     m_partDetailQueryReply = apiCall("Products/GetProducts", params);
 }
 
