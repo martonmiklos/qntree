@@ -8,7 +8,6 @@
 #include <QThread>
 
 #include "wizardpagestockandpricing.h"
-#include "inventreepartuploader.h"
 #include "tmescandataextractor.h"
 #include "wurthscandataextractor.h"
 

@@ -40,7 +40,6 @@ SOURCES += \
     supplier/suppliers/tmesettingsdialog.cpp \
     supplier/suppliers/tmepart.cpp \
     wizard/inventreepartimportwizardpage.cpp \
-    wizard/inventreepartuploader.cpp \
     wizard/models/companymodel.cpp \
     wizard/models/partlistmodel.cpp \
     wizard/models/pricebreaksmodel.cpp \
@@ -89,7 +88,6 @@ HEADERS += \
     supplier/suppliers/tmesettingsdialog.h \
     supplier/suppliers/tmepart.h \
     wizard/inventreepartimportwizardpage.h \
-    wizard/inventreepartuploader.h \
     wizard/models/companymodel.h \
     wizard/models/partlistmodel.h \
     wizard/models/pricebreaksmodel.h \

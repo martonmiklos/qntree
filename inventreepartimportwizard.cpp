@@ -12,11 +12,15 @@
 #include "wizard/wizardpageattachments.h"
 #include "wizard/wizardpagepartparameters.h"
 #include "wizard/wizardpagesupplierdataenter.h"
-#include "wizard/inventreepartuploader.h"
 #include "supplier/supplierregistry.h"
 #include "wizard/stocklinewidget.h"
 #include "wizard/wizardpagestockandpricing.h"
 #include <QMessageBox>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QTemporaryFile>
+#include <QDir>
 
 InvenTreePartImportWizard::InvenTreePartImportWizard(InvenTree::PartApi *api,
                                                      InvenTree::StockApi *stockApi,
@@ -73,9 +77,9 @@ InvenTreePartImportWizard::InvenTreePartImportWizard(InvenTree::PartApi *api,
 
     m_networkAccessManager = new QNetworkAccessManager(this);
 
-    m_uploader = new InvenTreePartUploader(this);
-    connect(m_uploader, &InvenTreePartUploader::stateChanged, m_uploadPage, &WizardPageInvenTreeSyncStatus::stateChanged);
-    connect(m_uploader, &InvenTreePartUploader::stateFailed, m_uploadPage, &WizardPageInvenTreeSyncStatus::stateError);
+    m_uploadTempFile = new QFile(this);
+    connect(this, &InvenTreePartImportWizard::uploadStateChanged, m_uploadPage, &WizardPageInvenTreeSyncStatus::stateChanged);
+    connect(this, &InvenTreePartImportWizard::uploadStateFailed, m_uploadPage, &WizardPageInvenTreeSyncStatus::stateError);
 }
 
 InvenTreePartImportWizard::~InvenTreePartImportWizard()
@@ -262,10 +266,429 @@ void InvenTreePartImportWizard::on_InvenTreePartImportWizard_currentIdChanged(in
     } else if (newId == Summary) {
         m_summaryPage->update();
     } else if (newId == UploadPage) {
-        m_uploader->setOnlyStockItemAdd(m_partSelectionModePage->onlyStockAddSelected());
+        m_addOnlyStockItem = m_partSelectionModePage->onlyStockAddSelected();
         m_uploadPage->reset();
-        m_uploader->start();
+        startUpload();
+    }
+}
+
+void InvenTreePartImportWizard::downloadToTempFile(const QString &sourceUrl, const QString &fileName, QObject *context, std::function<void (const QString &, const QString &)> onSuccess, std::function<void (const QString &)> onError)
+{
+    auto *manager = new QNetworkAccessManager(context);
+
+    QNetworkRequest request(sourceUrl);
+    auto *reply = manager->get(request);
+
+    auto tempFilePath = m_uploadTmpDir.path() + QDir::separator() + fileName;
+
+    if (m_uploadTempFile->isOpen())
+        m_uploadTempFile->close();
+
+    m_uploadTempFile->setFileName(tempFilePath);
+    if (!m_uploadTempFile->open(QFile::WriteOnly | QFile::Truncate)) {
+        onError(QStringLiteral("Failed to open temporary file"));
+        reply->deleteLater();
+        manager->deleteLater();
+        return;
+    }
+
+    QObject::connect(reply, &QNetworkReply::readyRead, context, [reply, this]() {
+        m_uploadTempFile->write(reply->readAll());
+    });
+
+    QObject::connect(reply, &QNetworkReply::finished, context, [=]() {
+        reply->deleteLater();
+        manager->deleteLater();
+
+        if (reply->error() != QNetworkReply::NoError) {
+            m_uploadTempFile->deleteLater();
+            onError(reply->errorString());
+            return;
+        }
+
+        m_uploadTempFile->flush();
+        onSuccess(tempFilePath, reply->header(QNetworkRequest::ContentTypeHeader).toString());
+    });
+}
+
+void InvenTreePartImportWizard::startUpload()
+{
+    m_uploadState = Idle;
+    if (m_addOnlyStockItem) {
+        m_uploadPart.setPk(m_partSelectionModePage->selectedTargetStockLocation());
+        createStockItems();
+    } else {
+        initNewInvenTreePart(&m_uploadPart);
+        advanceUploadState(CreatePart);
+        connect(partApi(), &InvenTree::PartApi::partCreateSignal, this, &InvenTreePartImportWizard::partCreated);
+        connect(partApi(), &InvenTree::PartApi::partCreateSignalError, this, &InvenTreePartImportWizard::partCreateError);
+
+        partApi()->partCreate(m_uploadPart);
+    }
+}
+
+QSet<InvenTreePartImportWizard::UploadState> InvenTreePartImportWizard::plannedUploadStates()
+{
+    QSet<UploadState> states;
+
+    QList<InvenTree::StockItem> stockItems;
+    initStockItems(0, &stockItems);
+    if (!stockItems.isEmpty())
+        states << AddStockItems;
+
+    if (m_partSelectionModePage->onlyStockAddSelected())
+        return states;
+
+    states << CreatePart << CreateManufacturerPart << CreateSupplierPart
+           << SetDefaultSupplierPart << UploadPartImage;
+
+    // CreateParameters is not implemented yet, so it is never executed
+
+    QList<InvenTree::SupplierPriceBreak> priceBreaks;
+    initPriceBreaks(0, &priceBreaks);
+    if (!priceBreaks.isEmpty())
+        states << SetupSuppliersAndPricing;
+
+    QList<InvenTree::Attachment> attachments;
+    initAttachments(0, &attachments);
+    if (!attachments.isEmpty())
+        states << UploadFiles;
+
+    return states;
+}
+
+void InvenTreePartImportWizard::advanceUploadState(UploadState newState)
+{
+    const auto oldState = m_uploadState;
+    m_uploadState = newState;
+    emit uploadStateChanged(oldState, newState);
+}
+
+quint32 InvenTreePartImportWizard::uploadedPartPk() const
+{
+    return m_uploadPart.getPk();
+}
+
+void InvenTreePartImportWizard::partCreateError(InvenTree::Part , QNetworkReply::NetworkError, const QString &error_str)
+{
+    disconnect(partApi(), nullptr, this, nullptr);
+    emit uploadStateFailed(CreatePart, error_str);
+}
+
+void InvenTreePartImportWizard::createManufacturerPart()
+{
+    connect(companyApi(), &InvenTree::CompanyApi::companyPartManufacturerCreateSignal, this, &InvenTreePartImportWizard::mfrPartCreated);
+    connect(companyApi(), &InvenTree::CompanyApi::companyPartManufacturerCreateSignalError, this, &InvenTreePartImportWizard::mfrPartCreateError);
+
+    companyApi()->companyPartManufacturerCreate(m_uploadMfrPart);
+}
+
+void InvenTreePartImportWizard::partCreated(InvenTree::Part summary)
+{
+    disconnect(partApi(), &InvenTree::PartApi::partCreateSignal, this, &InvenTreePartImportWizard::partCreated);
+    advanceUploadState(CreateManufacturerPart);
+
+    m_uploadPart = summary;
+    initNewManufacturerPart(summary.getPk(), &m_uploadMfrPart);
+
+    if (m_uploadMfrPart.getManufacturer() == -1) {
+        // Manufacturer needs to be created first
+        connect(companyApi(), &InvenTree::CompanyApi::companyCreateSignal, this, &InvenTreePartImportWizard::mfrCompanyCreated);
+        connect(companyApi(), &InvenTree::CompanyApi::companyCreateSignalError, this, &InvenTreePartImportWizard::mfrCompanyCreateError);
+
+        InvenTree::Company manufacturer;
+        initNewManufacturerCompany(&manufacturer);
+        companyApi()->companyCreate(manufacturer);
+    } else {
+        createManufacturerPart();
     }
 }
 
 
+void InvenTreePartImportWizard::mfrCompanyCreateError(InvenTree::Company summary, QNetworkReply::NetworkError error_type, const QString &error_str)
+{
+    Q_UNUSED(summary)
+    Q_UNUSED(error_type)
+    disconnect(companyApi(), &InvenTree::CompanyApi::companyPartManufacturerCreateSignalError, this, &InvenTreePartImportWizard::mfrPartCreateError);
+    emit uploadStateFailed(CreateManufacturerPart, error_str);
+}
+
+void InvenTreePartImportWizard::mfrCompanyCreated(InvenTree::Company summary)
+{
+    disconnect(companyApi(), nullptr, this, nullptr);
+    m_uploadMfrPart.setManufacturer(summary.getPk());
+    createManufacturerPart();
+}
+
+void InvenTreePartImportWizard::mfrPartCreateError(InvenTree::ManufacturerPart summary, QNetworkReply::NetworkError error_type, const QString &error_str)
+{
+    Q_UNUSED(summary)
+    Q_UNUSED(error_type)
+    disconnect(companyApi(), &InvenTree::CompanyApi::companyPartManufacturerCreateSignalError, this, &InvenTreePartImportWizard::mfrPartCreateError);
+    emit uploadStateFailed(CreateManufacturerPart, error_str);
+}
+
+void InvenTreePartImportWizard::mfrPartCreated(InvenTree::ManufacturerPart summary)
+{
+    disconnect(companyApi(), nullptr, this, nullptr);
+    advanceUploadState(CreateSupplierPart);
+
+    initNewSupplierPart(m_uploadPart.getPk(), summary.getPk(), &m_uploadSupplierPart);
+
+    connect(companyApi(), &InvenTree::CompanyApi::companyPartCreateSignal, this, &InvenTreePartImportWizard::supplierPartCreated);
+    connect(companyApi(), &InvenTree::CompanyApi::companyPartCreateSignalError, this, &InvenTreePartImportWizard::supplierPartCreateError);
+
+    companyApi()->companyPartCreate(m_uploadSupplierPart);
+}
+
+void InvenTreePartImportWizard::supplierPartCreateError(InvenTree::SupplierPart summary, QNetworkReply::NetworkError error_type, const QString &error_str)
+{
+    Q_UNUSED(summary)
+    Q_UNUSED(error_type)
+    disconnect(companyApi(), nullptr, this, nullptr);
+    emit uploadStateFailed(CreateSupplierPart, error_str);
+}
+
+void InvenTreePartImportWizard::supplierPartCreated(InvenTree::SupplierPart summary)
+{
+    disconnect(companyApi(), nullptr, this, nullptr);
+    advanceUploadState(SetDefaultSupplierPart);
+
+    m_uploadPart.setDefaultSupplier(summary.getPk());
+
+    connect(partApi(), &InvenTree::PartApi::partUpdateSignal, this, &InvenTreePartImportWizard::partUpdated);
+    connect(partApi(), &InvenTree::PartApi::partUpdateSignalError, this, &InvenTreePartImportWizard::partUpdateError);
+
+    partApi()->partUpdate(m_uploadPart.getPk(), m_uploadPart);
+}
+
+void InvenTreePartImportWizard::partUpdateError(InvenTree::Part summary, QNetworkReply::NetworkError error_type, const QString &error_str)
+{
+    Q_UNUSED(summary)
+    Q_UNUSED(error_type)
+    disconnect(partApi(), nullptr, this, nullptr);
+    emit uploadStateFailed(SetDefaultSupplierPart, error_str);
+}
+
+void InvenTreePartImportWizard::partUpdated(InvenTree::Part summary)
+{
+    Q_UNUSED(summary)
+    disconnect(partApi(), nullptr, this, nullptr);
+    advanceUploadState(UploadPartImage);
+
+    InvenTree::Part part;
+    part.setPk(m_uploadPart.getPk());
+
+    InvenTree::HttpFileElement image;
+    QTemporaryFile localFile("XXXXXX.png");
+    if (localFile.open()) {
+        m_selectedPart.image().save(&localFile, "PNG");
+    }
+    image.loadFromFile("image", localFile.fileName(), m_selectedPart.name() + ".png", "image/png");
+
+    connect(partApi(), &InvenTree::PartApi::partPartialUpdateSignal, this, &InvenTreePartImportWizard::imageUploaded);
+    connect(partApi(), &InvenTree::PartApi::partPartialUpdateSignalError, this, &InvenTreePartImportWizard::imageUploadError);
+    InvenTree::PatchedPart patchedPart;
+    patchedPart.setImage(image);
+    partApi()->partPartialUpdate(m_uploadPart.getPk(), patchedPart);
+}
+
+void InvenTreePartImportWizard::imageUploadError(InvenTree::Part summary, QNetworkReply::NetworkError error_type, const QString &error_str)
+{
+    Q_UNUSED(summary)
+    Q_UNUSED(error_type)
+    disconnect(partApi(), nullptr, this, nullptr);
+    emit uploadStateFailed(UploadPartImage, error_str);
+}
+
+void InvenTreePartImportWizard::createStockItems()
+{
+    QList<InvenTree::StockItem> items;
+    m_defaultLocationId = -1;
+    initStockItems(m_uploadPart.getPk(), &items, &m_defaultLocationId);
+    if (items.count() == 0) {
+        // no stock items to upload
+        createParameters();
+    } else {
+        m_stockItemCreationLeft = items.count();
+        connect(stockApi(), &InvenTree::StockApi::stockCreateSignal, this, &InvenTreePartImportWizard::stockItemCreated);
+        connect(stockApi(), &InvenTree::StockApi::stockCreateSignalError, this, &InvenTreePartImportWizard::stockItemCreateError);
+        advanceUploadState(AddStockItems);
+        for (const auto &i : std::as_const(items)) {
+            stockApi()->stockCreate(i);
+        }
+    }
+}
+
+void InvenTreePartImportWizard::imageUploaded(InvenTree::Part summary)
+{
+    Q_UNUSED(summary)
+    disconnect(partApi(), nullptr, this, nullptr);
+
+    createStockItems();
+}
+
+void InvenTreePartImportWizard::stockItemCreateError(QList<InvenTree::StockItem> summary, QNetworkReply::NetworkError error_type, const QString &error_str)
+{
+    Q_UNUSED(summary)
+    Q_UNUSED(error_type)
+    disconnect(stockApi(), nullptr, this, nullptr);
+    emit uploadStateFailed(AddStockItems, error_str);
+}
+
+void InvenTreePartImportWizard::stockItemCreated(QList<InvenTree::StockItem> summary)
+{
+    m_stockItemCreationLeft--;
+    if (m_stockItemCreationLeft == 0) {
+        disconnect(stockApi(), nullptr, this, nullptr);
+        if (m_addOnlyStockItem) {
+            advanceUploadState(Finished);
+        } else {
+            if (m_defaultLocationId != -1) {
+                connect(partApi(), &InvenTree::PartApi::partPartialUpdateSignal, this, &InvenTreePartImportWizard::defaultStockLocationSet);
+                connect(partApi(), &InvenTree::PartApi::partPartialUpdateSignalError, this, &InvenTreePartImportWizard::defaultStockLocationSetError);
+                InvenTree::PatchedPart p;
+                p.setDefaultLocation(m_defaultLocationId);
+                partApi()->partPartialUpdate(m_uploadPart.getPk(), InvenTree::OptionalParam<InvenTree::PatchedPart>(p));
+            } else {
+                createParameters();
+            }
+        }
+    }
+}
+
+void InvenTreePartImportWizard::defaultStockLocationSetError(InvenTree::Part summary, QNetworkReply::NetworkError error_type, const QString &error_str)
+{
+    Q_UNUSED(summary)
+    Q_UNUSED(error_type)
+    disconnect(partApi(), nullptr, this, nullptr);
+    emit uploadStateFailed(AddStockItems, error_str);
+}
+
+void InvenTreePartImportWizard::defaultStockLocationSet(InvenTree::Part summary)
+{
+    Q_UNUSED(summary)
+    disconnect(partApi(), nullptr, this, nullptr);
+    createParameters();
+}
+
+void InvenTreePartImportWizard::createParameters()
+{
+    /*QList<InvenTree::PartParameter> params;
+    initParameterList(m_uploadPart.getPk(), &params);
+    if (params.count() && false) {
+        advanceUploadState(CreateParameters);
+        m_paramsCreationLeft = params.count();
+        for (const auto &p : params) {
+            // FIXME partApi()->parameter(p);
+        }
+    } else {*/
+    setupPricing();
+    //}
+}
+/*
+void InvenTreePartImportWizard::partParameterCreateError(InvenTree::PartParameter summary, QNetworkReply::NetworkError error_type, const QString &error_str)
+{
+    Q_UNUSED(summary)
+    Q_UNUSED(error_type)
+    disconnect(partApi(), nullptr, this, nullptr);
+    emit uploadStateFailed(CreateParameters, error_str);
+}
+
+void InvenTreePartImportWizard::partParameterCreated(InvenTree::PartParameter summary)
+{
+    m_paramsCreationLeft--;
+    if (m_paramsCreationLeft == 0) {
+        Q_UNUSED(summary)
+        disconnect(partApi(), nullptr, this, nullptr);
+        setupPricing();
+    }
+}*/
+
+void InvenTreePartImportWizard::setupPricing()
+{
+    advanceUploadState(SetupSuppliersAndPricing);
+    QList<InvenTree::SupplierPriceBreak> priceBreaks;
+    initPriceBreaks(m_uploadPart.getDefaultSupplier(), &priceBreaks);
+    if (priceBreaks.count() > 0) {
+        connect(companyApi(), &InvenTree::CompanyApi::companyPriceBreakCreateSignal, this, &InvenTreePartImportWizard::priceBreakCreated);
+        connect(companyApi(), &InvenTree::CompanyApi::companyPriceBreakCreateSignalError, this, &InvenTreePartImportWizard::priceBreakCreateError);
+
+        m_priceBreakLeft = priceBreaks.count();
+        for (const auto &pb : priceBreaks) {
+            companyApi()->companyPriceBreakCreate(pb);
+        }
+    } else {
+        uploadAttachments();
+    }
+}
+
+void InvenTreePartImportWizard::priceBreakCreateError(InvenTree::SupplierPriceBreak summary, QNetworkReply::NetworkError error_type, const QString &error_str)
+{
+    Q_UNUSED(summary)
+    Q_UNUSED(error_type)
+    disconnect(companyApi(), nullptr, this, nullptr);
+    emit uploadStateFailed(SetupSuppliersAndPricing, error_str);
+}
+
+void InvenTreePartImportWizard::priceBreakCreated(InvenTree::SupplierPriceBreak summary)
+{
+    m_priceBreakLeft--;
+    if (m_priceBreakLeft == 0) {
+        Q_UNUSED(summary)
+        disconnect(companyApi(), nullptr, this, nullptr);
+        uploadAttachments();
+    }
+}
+
+void InvenTreePartImportWizard::uploadAttachments()
+{
+    m_uploadAttachments.clear();
+    initAttachments(m_uploadPart.getPk(), &m_uploadAttachments);
+    if (m_uploadAttachments.size() == 0) {
+        advanceUploadState(Finished);
+    } else {
+        connect(attachmentApi(), &InvenTree::AttachmentApi::attachmentCreateSignal, this, &InvenTreePartImportWizard::attachmentCreated);
+        connect(attachmentApi(), &InvenTree::AttachmentApi::attachmentCreateSignalError, this, &InvenTreePartImportWizard::attachmentCreateError);
+        m_attachmentsLeft = m_uploadAttachments.size();
+        advanceUploadState(UploadFiles);
+        for (auto &a : m_uploadAttachments) {
+            downloadToTempFile(a.getLink(), a.getFilename(), this,
+                               [=] (const QString &localPath, const QString &mime) {
+                                   QList<InvenTree::HttpFileElement> files;
+                                   InvenTree::HttpFileElement file;
+                                   file.loadFromFile("attachment", localPath, a.getFilename(), mime);
+                                   files.append(file);
+                                   // we need to copy over the attachment as the filename must not be filled
+                                   InvenTree::Attachment ac;
+                                   ac.setModelId(a.getModelId());
+                                   InvenTree::AttachmentModelTypeEnum t;
+                                   t.setValue(InvenTree::AttachmentModelTypeEnum::eAttachmentModelTypeEnum::PART);
+                                   ac.setModelType(t);
+                                   ac.setAttachment(file);
+                                   attachmentApi()->attachmentCreate(ac);
+                               },
+                               [=] (const QString & errorString) {
+                                   emit uploadStateFailed(UploadFiles, errorString);
+                               });
+        }
+    }
+}
+
+void InvenTreePartImportWizard::attachmentCreateError(InvenTree::Attachment summary, QNetworkReply::NetworkError error_type, const QString &error_str)
+{
+    Q_UNUSED(summary)
+    Q_UNUSED(error_type)
+    disconnect(attachmentApi(), nullptr, this, nullptr);
+    emit uploadStateFailed(UploadFiles, error_str);
+}
+
+void InvenTreePartImportWizard::attachmentCreated(InvenTree::Attachment summary)
+{
+    m_attachmentsLeft--;
+    if (m_attachmentsLeft == 0) {
+        Q_UNUSED(summary)
+        disconnect(attachmentApi(), nullptr, this, nullptr);
+        advanceUploadState(Finished);
+    }
+}

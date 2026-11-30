@@ -15,6 +15,11 @@
 
 #include <QWizard>
 #include <QSettings>
+#include <QSet>
+#include <QTemporaryDir>
+#include <QFile>
+#include <QNetworkReply>
+#include <functional>
 
 namespace Ui {
 class InvenTreePartImportWizard;
@@ -29,13 +34,11 @@ class WizardPageInvenTreeSyncStatus;
 class WizardPagePartParameters;
 class WizardPageAttachments;
 class WizardPageSummary;
-class InvenTreePartUploader;
 class WizardPageInvenTreeSyncStatus;
 
 class InvenTreePartImportWizard : public QWizard
 {
     Q_OBJECT
-    friend class InvenTreePartUploader;
     friend class InvenTreePartImportWizardPage;
     friend class WizardPagePartParameters;
     friend class WizardPagePartDetails;
@@ -56,6 +59,19 @@ public:
 
         Summary,
         UploadPage
+    };
+    enum UploadState {
+        Idle,
+        CreatePart,
+        CreateManufacturerPart,
+        CreateSupplierPart,
+        SetDefaultSupplierPart,
+        UploadPartImage,
+        AddStockItems,
+        CreateParameters,
+        SetupSuppliersAndPricing,
+        UploadFiles,
+        Finished
     };
     explicit InvenTreePartImportWizard(InvenTree::PartApi *api,
                                        InvenTree::StockApi *stockApi,
@@ -83,6 +99,14 @@ public:
 
     InvenTree::CompanyApi *companyApi() const;
 
+    void startUpload();
+    quint32 uploadedPartPk() const;
+    QSet<UploadState> plannedUploadStates();
+
+signals:
+    void uploadStateChanged(InvenTreePartImportWizard::UploadState oldState, InvenTreePartImportWizard::UploadState newState);
+    void uploadStateFailed(InvenTreePartImportWizard::UploadState state, const QString &error);
+
 protected:
     Ui::InvenTreePartImportWizard *ui;
     ::SupplierPart m_selectedPart;
@@ -106,8 +130,71 @@ protected:
 
     QSettings m_settings;
     QNetworkAccessManager *m_networkAccessManager = nullptr;
-    InvenTreePartUploader *m_uploader = nullptr;
+
+    // Upload state
+    QTemporaryDir m_uploadTmpDir;
+    QFile *m_uploadTempFile = nullptr;
+    InvenTree::Part m_uploadPart;
+    InvenTree::SupplierPart m_uploadSupplierPart;
+    InvenTree::ManufacturerPart m_uploadMfrPart;
+    UploadState m_uploadState = Idle;
+    QList<InvenTree::Attachment> m_uploadAttachments;
+    int m_stockItemCreationLeft = 0;
+    int m_defaultLocationId = -1;
+    int m_paramsCreationLeft = 0;
+    int m_priceBreakLeft = 0;
+    int m_attachmentsLeft = 0;
+    bool m_addOnlyStockItem = false;
+
+private:
+    void advanceUploadState(UploadState newState);
+    void createParameters();
+    void setupPricing();
+    void uploadAttachments();
+
+    void downloadToTempFile(const QString &sourceUrl,
+                            const QString &fileName,
+                            QObject *context,
+                            std::function<void(const QString &localFileUrl, const QString &mime)> onSuccess,
+                            std::function<void(const QString &error)> onError);
+    
+    void createManufacturerPart();
+    
+    void createStockItems();
 
 private slots:
     void on_InvenTreePartImportWizard_currentIdChanged(int newPageId);
+
+    void partCreated(InvenTree::Part summary);
+    void partCreateError(InvenTree::Part summary, QNetworkReply::NetworkError error_type, const QString &error_str);
+
+    void mfrCompanyCreated(InvenTree::Company summary);
+    void mfrCompanyCreateError(InvenTree::Company summary, QNetworkReply::NetworkError error_type, const QString &error_str);
+
+    void mfrPartCreated(InvenTree::ManufacturerPart summary);
+    void mfrPartCreateError(InvenTree::ManufacturerPart summary, QNetworkReply::NetworkError error_type, const QString &error_str);
+
+    void supplierPartCreated(InvenTree::SupplierPart summary);
+    void supplierPartCreateError(InvenTree::SupplierPart summary, QNetworkReply::NetworkError error_type, const QString &error_str);
+
+    void partUpdated(InvenTree::Part summary);
+    void partUpdateError(InvenTree::Part summary, QNetworkReply::NetworkError error_type, const QString &error_str);
+
+    void imageUploaded(InvenTree::Part summary);
+    void imageUploadError(InvenTree::Part summary, QNetworkReply::NetworkError error_type, const QString &error_str);
+
+    void stockItemCreated(QList<InvenTree::StockItem> summary);
+    void stockItemCreateError(QList<InvenTree::StockItem> summary, QNetworkReply::NetworkError error_type, const QString &error_str);
+
+    void defaultStockLocationSet(InvenTree::Part summary);
+    void defaultStockLocationSetError(InvenTree::Part summary, QNetworkReply::NetworkError error_type, const QString &error_str);
+
+    /*void partParameterCreated(InvenTree::PartParameter summary);
+    void partParameterCreateError(InvenTree::PartParameter summary, QNetworkReply::NetworkError error_type, const QString &error_str);*/
+
+    void priceBreakCreated(InvenTree::SupplierPriceBreak summary);
+    void priceBreakCreateError(InvenTree::SupplierPriceBreak summary, QNetworkReply::NetworkError error_type, const QString &error_str);
+
+    void attachmentCreated(InvenTree::Attachment summary);
+    void attachmentCreateError(InvenTree::Attachment summary, QNetworkReply::NetworkError error_type, const QString &error_str);
 };

@@ -2,7 +2,6 @@
 
 #include "inventreepartimportwizard.h"
 #include "inventreepartimportwizardpage.h"
-#include "inventreepartuploader.h"
 #include "qlabel.h"
 #include <QWizardPage>
 
@@ -23,11 +22,12 @@ public:
 private:
     Ui::WizardPageInvenTreeSyncStatus *ui;
     bool m_completed = false;
-    QMap<InvenTreePartUploader::State, QLabel*> m_resultLabelMap;
+    QMap<InvenTreePartImportWizard::UploadState, QLabel*> m_resultLabelMap;
+    void setStateRowVisible(QLabel *statusLabel, bool visible);
 
 public slots:
-    void stateChanged(InvenTreePartUploader::State old, InvenTreePartUploader::State newState, bool skipped);
-    void stateError(InvenTreePartUploader::State old, const QString &error);
+    void stateChanged(InvenTreePartImportWizard::UploadState old, InvenTreePartImportWizard::UploadState newState);
+    void stateError(InvenTreePartImportWizard::UploadState old, const QString &error);
 };
 
 

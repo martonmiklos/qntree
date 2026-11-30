@@ -12,15 +12,15 @@ WizardPageInvenTreeSyncStatus::WizardPageInvenTreeSyncStatus(InvenTreePartImport
 {
     ui->setupUi(this);
     m_resultLabelMap = {
-        {InvenTreePartUploader::CreatePart, ui->labelPartStatusSprite},
-        {InvenTreePartUploader::CreateManufacturerPart, ui->labelMfrPartCreated},
-        {InvenTreePartUploader::CreateSupplierPart, ui->labelSupplierPartCreated},
-        {InvenTreePartUploader::SetDefaultSupplierPart, ui->labelSetSupplierAsDefault},
-        {InvenTreePartUploader::UploadPartImage, ui->labelPartImage},
-        {InvenTreePartUploader::CreateParameters, ui->labelAttributesStatusSprite},
-        {InvenTreePartUploader::AddStockItems, ui->labelStockItemsStatusSprite},
-        {InvenTreePartUploader::SetupSuppliersAndPricing, ui->labelPricingInfoStatusSprite},
-        {InvenTreePartUploader::UploadFiles, ui->labelAttachmentsSprite},
+        {InvenTreePartImportWizard::CreatePart, ui->labelPartStatusSprite},
+        {InvenTreePartImportWizard::CreateManufacturerPart, ui->labelMfrPartCreated},
+        {InvenTreePartImportWizard::CreateSupplierPart, ui->labelSupplierPartCreated},
+        {InvenTreePartImportWizard::SetDefaultSupplierPart, ui->labelSetSupplierAsDefault},
+        {InvenTreePartImportWizard::UploadPartImage, ui->labelPartImage},
+        {InvenTreePartImportWizard::CreateParameters, ui->labelAttributesStatusSprite},
+        {InvenTreePartImportWizard::AddStockItems, ui->labelStockItemsStatusSprite},
+        {InvenTreePartImportWizard::SetupSuppliersAndPricing, ui->labelPricingInfoStatusSprite},
+        {InvenTreePartImportWizard::UploadFiles, ui->labelAttachmentsSprite},
     };
 }
 
@@ -37,35 +37,45 @@ bool WizardPageInvenTreeSyncStatus::isComplete() const
 void WizardPageInvenTreeSyncStatus::reset()
 {
     ui->labelError->clear();
-    auto keys = m_resultLabelMap.keys();
-    for (auto key : keys) {
-        if (m_resultLabelMap.contains(key))
-            m_resultLabelMap[key]->setText("-");
+    const auto planned = m_wizard->plannedUploadStates();
+    for (auto it = m_resultLabelMap.cbegin(); it != m_resultLabelMap.cend(); ++it) {
+        it.value()->setText("-");
+        setStateRowVisible(it.value(), planned.contains(it.key()));
     }
 }
 
-void WizardPageInvenTreeSyncStatus::stateChanged(InvenTreePartUploader::State old, InvenTreePartUploader::State newState, bool skipped)
+void WizardPageInvenTreeSyncStatus::setStateRowVisible(QLabel *statusLabel, bool visible)
+{
+    int index = ui->gridLayout_2->indexOf(statusLabel);
+    if (index < 0)
+        return;
+    int row, column, rowSpan, columnSpan;
+    ui->gridLayout_2->getItemPosition(index, &row, &column, &rowSpan, &columnSpan);
+    for (int c = 0; c < ui->gridLayout_2->columnCount(); ++c) {
+        auto item = ui->gridLayout_2->itemAtPosition(row, c);
+        if (item && item->widget())
+            item->widget()->setVisible(visible);
+    }
+}
+
+void WizardPageInvenTreeSyncStatus::stateChanged(InvenTreePartImportWizard::UploadState old, InvenTreePartImportWizard::UploadState newState)
 {
     if (!m_resultLabelMap.contains(old))
         return;
     auto label = m_resultLabelMap[old];
-    if (label) {
-        if (skipped)
-            label->setText(tr("Skipped"));
-        else
-            label->setText(tr("Done"));
-    }
+    if (label)
+        label->setText(tr("Done"));
 
-    if (newState == InvenTreePartUploader::Finished) {
+    if (newState == InvenTreePartImportWizard::Finished) {
         if (m_wizard->m_summaryPage->ui->checkBoxOpenInInvenTree->isChecked()) {
-            QDesktopServices::openUrl(QUrl("http://localhost:8000/web/part/" + QString::number(m_wizard->m_uploader->partPk()) + "/details")); // FIXME
+            QDesktopServices::openUrl(QUrl("http://localhost:8000/web/part/" + QString::number(m_wizard->uploadedPartPk()) + "/details")); // FIXME
         }
         m_completed = true;
         emit completeChanged();
     }
 }
 
-void WizardPageInvenTreeSyncStatus::stateError(InvenTreePartUploader::State old, const QString &error)
+void WizardPageInvenTreeSyncStatus::stateError(InvenTreePartImportWizard::UploadState old, const QString &error)
 {
     if (!m_resultLabelMap.contains(old))
         return;
