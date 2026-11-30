@@ -340,7 +340,10 @@ QSet<InvenTreePartImportWizard::UploadState> InvenTreePartImportWizard::plannedU
         return states;
 
     states << CreatePart << CreateManufacturerPart << CreateSupplierPart
-           << SetDefaultSupplierPart << UploadPartImage;
+           << SetDefaultSupplierPart;
+
+    if (!m_selectedPart.image().isNull())
+        states << UploadPartImage;
 
     // CreateParameters is not implemented yet, so it is never executed
 
@@ -474,15 +477,23 @@ void InvenTreePartImportWizard::partUpdated(InvenTree::Part summary)
 {
     Q_UNUSED(summary)
     disconnect(partApi(), nullptr, this, nullptr);
+
+    if (m_selectedPart.image().isNull()) {
+        // the supplier did not provide an image -> nothing to upload
+        createStockItems();
+        return;
+    }
+
     advanceUploadState(UploadPartImage);
 
-    InvenTree::Part part;
-    part.setPk(m_uploadPart.getPk());
-
     InvenTree::HttpFileElement image;
-    QTemporaryFile localFile("XXXXXX.png");
-    if (localFile.open()) {
-        m_selectedPart.image().save(&localFile, "PNG");
+    QTemporaryFile localFile(m_uploadTmpDir.path() + "/XXXXXX.png");
+    if (!localFile.open()
+        || !m_selectedPart.image().save(&localFile, "PNG")
+        || !localFile.flush()
+        || localFile.size() == 0) {
+        emit uploadStateFailed(UploadPartImage, tr("Failed to save the part image to a temporary file"));
+        return;
     }
     image.loadFromFile("image", localFile.fileName(), m_selectedPart.name() + ".png", "image/png");
 
