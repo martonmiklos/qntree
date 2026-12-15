@@ -93,7 +93,11 @@
     </widget>
    </item>
    <item row="2" column="3">
-    <widget class="QDoubleSpinBox" name="spinBoxStockAddQty"/>
+    <widget class="QDoubleSpinBox" name="spinBoxStockAddQty">
+     <property name="maximum">
+      <double>99999999.000000000000000</double>
+     </property>
+    </widget>
    </item>
   </layout>
  </widget>
