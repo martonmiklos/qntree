@@ -6,7 +6,7 @@ InventreeCategoryPathLineEdit::InventreeCategoryPathLineEdit(QWidget *parent)
     : InventreePathLineEdit(parent)
 {
     m_api = new InvenTree::PartApi();
-    m_api->addHeaders("Authorization", "Token " + currentApiToken());
+    configureApi(m_api);
 
     connect(m_api, &InvenTree::PartApi::partCategoryListSignal, this, [this](InvenTree::PaginatedCategoryList categories) {
         QList<InventreePathListItem> items;

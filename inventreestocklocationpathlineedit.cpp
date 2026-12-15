@@ -6,7 +6,7 @@ InventreeStockLocationPathLineEdit::InventreeStockLocationPathLineEdit(QWidget *
     : InventreePathLineEdit(parent)
 {
     m_api = new InvenTree::StockApi();
-    m_api->addHeaders("Authorization", "Token " + currentApiToken());
+    configureApi(m_api);
 
     connect(m_api, &InvenTree::StockApi::stockLocationListSignal, this, [this](InvenTree::PaginatedLocationList locations) {
         QList<InventreePathListItem> items;
