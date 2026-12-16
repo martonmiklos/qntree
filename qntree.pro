@@ -27,6 +27,7 @@ SOURCES += \
     dialog.cpp \
     inventreecategorypathlineedit.cpp \
     inventreecompanybutton.cpp \
+    inventreeconnectionchecker.cpp \
     inventreepathlineedit.cpp \
     inventreeprofilemanager.cpp \
     inventreestocklocationpathlineedit.cpp \
@@ -82,6 +83,7 @@ HEADERS += \
     dialog.h \
     inventreecategorypathlineedit.h \
     inventreecompanybutton.h \
+    inventreeconnectionchecker.h \
     inventreepathlineedit.h \
     inventreeprofilemanager.h \
     inventreestocklocationpathlineedit.h \

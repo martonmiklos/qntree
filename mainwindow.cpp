@@ -65,17 +65,29 @@ void MainWindow::on_pushButtonConnect_clicked()
 
 void MainWindow::on_pushButtonImportParts_clicked()
 {
+    openImportWizard();
+}
+
+void MainWindow::openImportWizard()
+{
     InvenTreePartImportWizard *wizard = new InvenTreePartImportWizard(m_partApi, m_stockApi, m_currencyApi, m_companyApi, m_attachmentApi, this);
+    // the wizard may open the InvenTree settings when the connection fails
+    connect(wizard, &InvenTreePartImportWizard::invenTreeSettingsChanged, this, &MainWindow::updateInvenTreeToken);
     wizard->show();
 }
 
-void MainWindow::on_actionInvenTree_access_triggered()
+InventreeSettingsDialog *MainWindow::invenTreeSettingsDialog()
 {
     if (!m_inventreeSettingsDlg) {
         m_inventreeSettingsDlg = new InventreeSettingsDialog(this);
         connect(m_inventreeSettingsDlg, &InventreeSettingsDialog::accepted, this, &MainWindow::updateInvenTreeToken);
     }
-    m_inventreeSettingsDlg->show();
+    return m_inventreeSettingsDlg;
+}
+
+void MainWindow::on_actionInvenTree_access_triggered()
+{
+    invenTreeSettingsDialog()->show();
 }
 
 void MainWindow::updateInvenTreeToken()

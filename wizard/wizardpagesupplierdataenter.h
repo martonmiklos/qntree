@@ -27,6 +27,8 @@ private slots:
     void on_comboBoxSupplier_currentIndexChanged(int index);
 
 private:
+    // checks the InvenTree connection, offers the InvenTree settings on failure
+    bool ensureInvenTreeConnection();
     // asks for and opens the supplier's settings when they are missing
     bool ensureSupplierConfigured(AbstractSupplier *supplier);
 

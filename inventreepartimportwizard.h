@@ -104,6 +104,7 @@ public:
     QSet<UploadState> plannedUploadStates();
 
 signals:
+    void invenTreeSettingsChanged();
     void uploadStateChanged(InvenTreePartImportWizard::UploadState oldState, InvenTreePartImportWizard::UploadState newState);
     void uploadStateFailed(InvenTreePartImportWizard::UploadState state, const QString &error);
 

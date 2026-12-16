@@ -15,6 +15,8 @@
 #include "../supplier/supplierregistry.h"
 #include "../supplier/supplierpart.h"
 #include "../supplier/suppliers/suppliersettingsdialog.h"
+#include "../inventreeconnectionchecker.h"
+#include "../inventreesettingsdialog.h"
 
 WizardPageSupplierDataEnter::WizardPageSupplierDataEnter(InvenTreePartImportWizard *parent)
     : InvenTreePartImportWizardPage(parent)
@@ -53,6 +55,9 @@ bool WizardPageSupplierDataEnter::isComplete() const
 
 bool WizardPageSupplierDataEnter::validatePage()
 {
+    if (!ensureInvenTreeConnection())
+        return false;
+
     m_selectedSupplier = SupplierRegistry::instance()->getSupplierByUId(ui->comboBoxSupplier->currentData().toString());
     if (!m_selectedSupplier || !ensureSupplierConfigured(m_selectedSupplier))
         return false;
@@ -266,6 +271,33 @@ void WizardPageSupplierDataEnter::on_comboBoxSupplier_currentIndexChanged(int in
     Q_UNUSED(index)
     auto selectedSupplier = SupplierRegistry::instance()->getSupplierByUId(ui->comboBoxSupplier->currentData().toString());
     ui->lineEditPartNumber->setMaxLength(selectedSupplier->pnLengthLimit());
+}
+
+bool WizardPageSupplierDataEnter::ensureInvenTreeConnection()
+{
+    InvenTreeConnectionChecker checker;
+    forever {
+        ui->labelMessage->setText(tr("Checking the InvenTree connection..."));
+        QString error;
+        const bool ok = checker.checkAndWait(&error);
+        ui->labelMessage->clear();
+        if (ok)
+            return true;
+
+        const auto answer = QMessageBox::question(
+            this, tr("InvenTree connection"),
+            tr("Could not connect to InvenTree:\n%1\n\nDo you want to open the InvenTree settings?").arg(error),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
+        if (answer != QMessageBox::Yes)
+            return false;
+
+        InventreeSettingsDialog dialog(this);
+        if (dialog.exec() != QDialog::Accepted)
+            return false;
+
+        // let the API objects pick up the new server URL and token, then check again
+        emit m_wizard->invenTreeSettingsChanged();
+    }
 }
 
 bool WizardPageSupplierDataEnter::ensureSupplierConfigured(AbstractSupplier *supplier)

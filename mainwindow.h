@@ -41,6 +41,9 @@ private slots:
     void updateInvenTreeToken();
 
 private:
+    InventreeSettingsDialog *invenTreeSettingsDialog();
+    void openImportWizard();
+
     Ui::MainWindow *ui;
     InvenTree::PartApi *m_partApi = nullptr;
     InvenTree::StockApi *m_stockApi = nullptr;
