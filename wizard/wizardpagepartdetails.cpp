@@ -12,6 +12,12 @@
 #include <QMessageBox>
 #include <QMenu>
 #include <QFileDialog>
+#include <QFileInfo>
+#include <QImageReader>
+#include <QSettings>
+#include <QSignalBlocker>
+#include <QStandardPaths>
+#include <QStyle>
 
 WizardPagePartDetails::WizardPagePartDetails(InvenTree::PartApi *api, InvenTreePartImportWizard *parent)
     : InvenTreePartImportWizardPage(parent),
@@ -19,6 +25,17 @@ WizardPagePartDetails::WizardPagePartDetails(InvenTree::PartApi *api, InvenTreeP
     m_partApi(api)
 {
     ui->setupUi(this);
+
+    // theme icons where available (Linux), the button texts are shown otherwise
+    const QIcon cropIcon = QIcon::fromTheme(QStringLiteral("transform-crop"));
+    if (!cropIcon.isNull())
+        ui->toolButtonCropImage->setIcon(cropIcon);
+    ui->toolButtonCancelCrop->setIcon(QIcon::fromTheme(QStringLiteral("dialog-cancel"),
+                                                       style()->standardIcon(QStyle::SP_DialogCancelButton)));
+    ui->toolButtonReplaceImage->setIcon(QIcon::fromTheme(QStringLiteral("document-open"),
+                                                         style()->standardIcon(QStyle::SP_DirOpenIcon)));
+    ui->toolButtonCancelCrop->setVisible(false);
+    ui->toolButtonCropImage->setEnabled(false);
 }
 
 WizardPagePartDetails::~WizardPagePartDetails()
@@ -73,7 +90,9 @@ void WizardPagePartDetails::update()
     ui->labelSupplierCategory->setText(m_wizard->m_selectedPart.categoryName());
     ui->textEditDescription->setText(m_wizard->m_selectedPart.description());
     ui->lineEditUnit->setText(m_wizard->m_selectedPart.unit());
-    ui->labelPartImage->setPixmap(QPixmap::fromImage(m_wizard->m_selectedPart.image()));
+    leaveCropMode();
+    ui->widgetPartImage->setImage(m_wizard->m_selectedPart.image());
+    ui->toolButtonCropImage->setEnabled(!m_wizard->m_selectedPart.image().isNull());
     ui->labelSupplierManufacturerName->setText(m_wizard->m_selectedPart.manufacturer());
     ui->lineEditSupplierPn->setText(m_wizard->m_selectedPart.name());
     ui->lineEditMpn->setText(m_wizard->m_selectedPart.mpn());
@@ -274,21 +293,75 @@ bool WizardPagePartDetails::isComplete() const
     return m_invenTreeTargetCategoryPk != -1 || m_wizard->m_selectedPart.existingPk() != 0;
 }
 
-void WizardPagePartDetails::on_labelPartImage_customContextMenuRequested(const QPoint &pos)
+void WizardPagePartDetails::setPartImage(const QImage &image)
 {
-    QMenu contextMenu = QMenu();
-    auto editImageAction = contextMenu.addAction(tr("Edit image"));
-    auto selectLocalImageAction = contextMenu.addAction(tr("Select local image"));
+    m_wizard->m_selectedPart.setImage(image);
+    ui->widgetPartImage->setImage(image);
+    ui->toolButtonCropImage->setEnabled(!image.isNull());
+}
 
-    auto selectedAction = contextMenu.exec(ui->labelPartImage->mapToGlobal(pos));
-    if (!selectedAction)
+void WizardPagePartDetails::leaveCropMode()
+{
+    // uncheck without applying the crop
+    const QSignalBlocker blocker(ui->toolButtonCropImage);
+    ui->toolButtonCropImage->setChecked(false);
+    ui->toolButtonCropImage->setToolTip(tr("Crop image"));
+    ui->toolButtonCancelCrop->setVisible(false);
+    ui->toolButtonReplaceImage->setEnabled(true);
+    ui->widgetPartImage->setCropMode(false);
+}
+
+void WizardPagePartDetails::on_toolButtonCropImage_toggled(bool checked)
+{
+    if (checked) {
+        ui->widgetPartImage->setCropMode(true);
+        ui->toolButtonCropImage->setToolTip(tr("Apply crop"));
+        ui->toolButtonCancelCrop->setVisible(true);
+        ui->toolButtonReplaceImage->setEnabled(false);
+        return;
+    }
+
+    // second press applies the crop
+    const QImage cropped = ui->widgetPartImage->croppedImage();
+    const bool changed = ui->widgetPartImage->cropRect() != ui->widgetPartImage->image().rect();
+    leaveCropMode();
+    if (changed && !cropped.isNull())
+        setPartImage(cropped);
+}
+
+void WizardPagePartDetails::on_toolButtonCancelCrop_clicked()
+{
+    leaveCropMode();
+}
+
+void WizardPagePartDetails::on_toolButtonReplaceImage_clicked()
+{
+    QSettings settings;
+    settings.beginGroup(QStringLiteral("WizardPagePartDetails"));
+    const QString lastDir = settings.value(QStringLiteral("lastImageDir"),
+                                           QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)).toString();
+
+    QStringList filters;
+    for (const QByteArray &format : QImageReader::supportedImageFormats())
+        filters << QStringLiteral("*.") + QString::fromLatin1(format);
+    const QString fileName = QFileDialog::getOpenFileName(
+        this, tr("Select image"), lastDir,
+        tr("Images (%1)").arg(filters.join(' ')) + QStringLiteral(";;") + tr("All files (*)"));
+    if (fileName.isEmpty())
         return;
 
-    if (selectedAction == selectLocalImageAction) {
-        //QFileDialog::getOpenFileName(this, tr("Select image"), m_sett)
-    } else if (selectedAction == editImageAction) {
-        // TODO save image, open with editor
+    settings.setValue(QStringLiteral("lastImageDir"), QFileInfo(fileName).absolutePath());
+    settings.endGroup();
+
+    QImageReader reader(fileName);
+    reader.setAutoTransform(true);
+    const QImage image = reader.read();
+    if (image.isNull()) {
+        QMessageBox::warning(this, tr("Select image"),
+                             tr("Could not load the image: %1").arg(reader.errorString()));
+        return;
     }
+    setPartImage(image);
 }
 
 void WizardPagePartDetails::on_toolButtonSelectInvenTreeManufacturer_clicked()

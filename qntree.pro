@@ -53,6 +53,7 @@ SOURCES += \
     supplier/suppliers/tme.cpp \
     supplier/suppliers/tmesettingsdialog.cpp \
     supplier/suppliers/tmepart.cpp \
+    wizard/imagecropwidget.cpp \
     wizard/inventreepartimportwizardpage.cpp \
     wizard/models/companymodel.cpp \
     wizard/models/partlistmodel.cpp \
@@ -111,6 +112,7 @@ HEADERS += \
     supplier/suppliers/tme.h \
     supplier/suppliers/tmesettingsdialog.h \
     supplier/suppliers/tmepart.h \
+    wizard/imagecropwidget.h \
     wizard/inventreepartimportwizardpage.h \
     wizard/models/companymodel.h \
     wizard/models/partlistmodel.h \

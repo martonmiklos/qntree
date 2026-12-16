@@ -30,6 +30,9 @@ public:
     QString summary() const override;
 
 private:
+    void setPartImage(const QImage &image);
+    void leaveCropMode();
+
     Ui::WizardPagePartDetails *ui;
     InvenTree::PartApi *m_partApi = nullptr;
     int m_invenTreeTargetCategoryPk = -1;
@@ -47,6 +50,8 @@ private slots:
     void checkCategorySelection(InvenTree::Category &category);
     void categoryDetailsRetrived(InvenTree::Category category);
     void on_toolButtonEditInventTreeCategory_clicked();
-    void on_labelPartImage_customContextMenuRequested(const QPoint &pos);
+    void on_toolButtonCropImage_toggled(bool checked);
+    void on_toolButtonCancelCrop_clicked();
+    void on_toolButtonReplaceImage_clicked();
     void on_toolButtonSelectInvenTreeManufacturer_clicked();
 };

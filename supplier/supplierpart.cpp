@@ -66,6 +66,11 @@ QImage SupplierPart::image() const
     return m_image;
 }
 
+void SupplierPart::setImage(const QImage &image)
+{
+    m_image = image;
+}
+
 qint32 SupplierPart::existingPk() const
 {
     return m_existingPk;

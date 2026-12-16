@@ -110,11 +110,61 @@
     </widget>
    </item>
    <item row="0" column="2" rowspan="5">
-    <widget class="QLabel" name="labelPartImage">
-     <property name="text">
-      <string/>
-     </property>
-    </widget>
+    <layout class="QHBoxLayout" name="horizontalLayoutPartImage">
+     <item>
+      <widget class="ImageCropWidget" name="widgetPartImage" native="true"/>
+     </item>
+     <item>
+      <layout class="QVBoxLayout" name="verticalLayoutImageButtons">
+       <item>
+        <widget class="QToolButton" name="toolButtonCropImage">
+         <property name="toolTip">
+          <string>Crop image</string>
+         </property>
+         <property name="text">
+          <string>Crop</string>
+         </property>
+         <property name="checkable">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QToolButton" name="toolButtonCancelCrop">
+         <property name="toolTip">
+          <string>Cancel cropping</string>
+         </property>
+         <property name="text">
+          <string>Cancel</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QToolButton" name="toolButtonReplaceImage">
+         <property name="toolTip">
+          <string>Replace the image with a local file</string>
+         </property>
+         <property name="text">
+          <string>Browse...</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <spacer name="verticalSpacerImageButtons">
+         <property name="orientation">
+          <enum>Qt::Orientation::Vertical</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>0</width>
+           <height>0</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+      </layout>
+     </item>
+    </layout>
    </item>
    <item row="3" column="0" colspan="2">
     <layout class="QGridLayout" name="gridLayout_3">
@@ -252,6 +302,14 @@
    </item>
   </layout>
  </widget>
+ <customwidgets>
+  <customwidget>
+   <class>ImageCropWidget</class>
+   <extends>QWidget</extends>
+   <header>wizard/imagecropwidget.h</header>
+   <container>1</container>
+  </customwidget>
+ </customwidgets>
  <resources/>
  <connections/>
 </ui>

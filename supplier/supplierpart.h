@@ -36,6 +36,7 @@ public:
     void setAttachmentComment(int index, const QString &comment);
 
     QImage image() const;
+    void setImage(const QImage &image);
 
     qint32 existingPk() const;
     void setExistingPk(qint32 newExistingPk);
