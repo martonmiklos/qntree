@@ -10,6 +10,7 @@ void MouserPart::parseFromSearchResult(const QJsonObject &partJson)
     reset();
     m_properties.clear();
     m_priceRanges.clear();
+    m_image = QImage();
 
 
     m_name = partJson.value(QStringLiteral("ManufacturerPartNumber")).toString();
@@ -67,7 +68,11 @@ void MouserPart::parseFromSearchResult(const QJsonObject &partJson)
     }
 }
 
-void MouserPart::parseImageResponse(const QByteArray &imageData)
+bool MouserPart::parseImageResponse(const QByteArray &imageData)
 {
-    m_image.loadFromData(imageData);
+    QImage image;
+    if (!image.loadFromData(imageData))
+        return false;
+    m_image = image;
+    return true;
 }

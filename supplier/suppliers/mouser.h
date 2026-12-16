@@ -29,6 +29,10 @@ private slots:
     void networkReplyFinished();
 
 private:
+    static QList<QUrl> imageCandidates(const QUrl &imageUrl);
+    void requestNextImage();
+
+    QList<QUrl> m_imageCandidates;
     QNetworkReply *m_partReply = nullptr;
     QNetworkReply *m_imageReply = nullptr;
     MouserPart m_part;

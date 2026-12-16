@@ -10,5 +10,6 @@ class MouserPart : public SupplierPart
 public:
     MouserPart() = default;
     void parseFromSearchResult(const QJsonObject &partJson);
-    void parseImageResponse(const QByteArray &imageData);
+    // returns false when the data is not a valid image
+    bool parseImageResponse(const QByteArray &imageData);
 };

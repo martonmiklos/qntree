@@ -71,13 +71,18 @@ void Mouser::networkReplyFinished()
 {
     auto *reply = qobject_cast<QNetworkReply*>(sender());
     if (reply == m_imageReply) {
-        if (reply->error() == QNetworkReply::NoError) {
-            m_part.parseImageResponse(reply->readAll());
+        const bool loaded = reply->error() == QNetworkReply::NoError
+                            && m_part.parseImageResponse(reply->readAll());
+        reply->deleteLater();
+        m_imageReply = nullptr;
+
+        // fall back to the next (smaller) image variant when this one is missing
+        if (!loaded && !m_imageCandidates.isEmpty()) {
+            requestNextImage();
+            return;
         }
 
         emit supplierPartRetrived(m_part);
-        reply->deleteLater();
-        m_imageReply = nullptr;
         return;
     } else if (reply != m_partReply) {
         return;
@@ -113,22 +118,8 @@ void Mouser::networkReplyFinished()
                     m_imageReply->deleteLater();
                     m_imageReply = nullptr;
                 }
-                auto request = QNetworkRequest(imageUrl);
-                request.setRawHeader(
-                    "User-Agent",
-                    "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) "
-                    "Gecko/20100101 Firefox/140.0");
-
-                request.setRawHeader(
-                    "Accept",
-                    "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
-
-                request.setRawHeader("Sec-Fetch-Dest", "document");
-                request.setRawHeader("Pragma", "no-cache");
-                request.setRawHeader("Cache-Control", "no-cache");
-
-                m_imageReply = m_manager->get(request);
-                connect(m_imageReply, &QNetworkReply::finished, this, &Mouser::networkReplyFinished);
+                m_imageCandidates = imageCandidates(imageUrl);
+                requestNextImage();
             } else {
                 emit supplierPartRetrived(m_part);
             }
@@ -137,6 +128,46 @@ void Mouser::networkReplyFinished()
 
     reply->deleteLater();
     m_partReply = nullptr;
+}
+
+QList<QUrl> Mouser::imageCandidates(const QUrl &imageUrl)
+{
+    // Mouser serves thumbnails from .../<manufacturer>/images/<file>; the same
+    // file is usually available in high resolution under hd/ and large under lrg/
+    QList<QUrl> candidates;
+    const QString path = imageUrl.path();
+    const QString thumbnailDir = QStringLiteral("/images/");
+    const int dirPos = path.lastIndexOf(thumbnailDir);
+    // the first /images/ is the root of every image path, only replace a nested one
+    if (dirPos > 0) {
+        for (const QString &variant : {QStringLiteral("/hd/"), QStringLiteral("/lrg/")}) {
+            QUrl candidate(imageUrl);
+            candidate.setPath(path.left(dirPos) + variant + path.mid(dirPos + thumbnailDir.length()));
+            candidates.append(candidate);
+        }
+    }
+    candidates.append(imageUrl);
+    return candidates;
+}
+
+void Mouser::requestNextImage()
+{
+    auto request = QNetworkRequest(m_imageCandidates.takeFirst());
+    request.setRawHeader(
+        "User-Agent",
+        "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) "
+        "Gecko/20100101 Firefox/140.0");
+
+    request.setRawHeader(
+        "Accept",
+        "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+
+    request.setRawHeader("Sec-Fetch-Dest", "document");
+    request.setRawHeader("Pragma", "no-cache");
+    request.setRawHeader("Cache-Control", "no-cache");
+
+    m_imageReply = m_manager->get(request);
+    connect(m_imageReply, &QNetworkReply::finished, this, &Mouser::networkReplyFinished);
 }
 
 Mouser *Mouser::instance(QObject *parent)
