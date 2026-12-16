@@ -1,4 +1,5 @@
 #include "soselectronic.h"
+#include "soselectronicsettingsdialog.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -295,3 +296,13 @@ QString SOSElectronic::clientSecret() const { return m_clientSecret; }
 void SOSElectronic::setClientSecret(const QString &newClientSecret) { m_clientSecret = newClientSecret; }
 QString SOSElectronic::language() const { return m_language; }
 void SOSElectronic::setLanguage(const QString &newLanguage) { m_language = newLanguage; }
+
+SupplierSettingsDialog *SOSElectronic::createSettingsDialog(InvenTree::CompanyApi *companyApi, QWidget *parent)
+{
+    return new SOSElectronicSettingsDialog(companyApi, parent);
+}
+
+bool SOSElectronic::credentialsConfigured() const
+{
+    return !m_username.isEmpty() && !m_password.isEmpty() && !m_clientId.isEmpty();
+}

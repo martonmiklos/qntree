@@ -1,4 +1,5 @@
 #include "mouser.h"
+#include "mousersettingsdialog.h"
 
 #include "db/gen_src/suppliers.h"
 
@@ -155,4 +156,14 @@ QString Mouser::apiKey() const
 void Mouser::setApiKey(const QString &newApiKey)
 {
     m_apiKey = newApiKey;
+}
+
+SupplierSettingsDialog *Mouser::createSettingsDialog(InvenTree::CompanyApi *companyApi, QWidget *parent)
+{
+    return new MouserSettingsDialog(companyApi, parent);
+}
+
+bool Mouser::credentialsConfigured() const
+{
+    return !m_apiKey.isEmpty();
 }

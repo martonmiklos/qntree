@@ -1,4 +1,5 @@
 #include "tme.h"
+#include "tmesettingsdialog.h"
 #include "qjsonarray.h"
 #include "qjsondocument.h"
 #include "qjsonobject.h"
@@ -239,4 +240,14 @@ void TME::networkReplyFinished(QNetworkReply *reply)
             emit error(jsonObject["ErrorMessage"].toString());
         }
     }
+}
+
+SupplierSettingsDialog *TME::createSettingsDialog(InvenTree::CompanyApi *companyApi, QWidget *parent)
+{
+    return new TMESettingsDialog(companyApi, parent);
+}
+
+bool TME::credentialsConfigured() const
+{
+    return !token().isEmpty() && !secret().isEmpty();
 }

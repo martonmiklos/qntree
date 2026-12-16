@@ -27,6 +27,9 @@ private slots:
     void on_comboBoxSupplier_currentIndexChanged(int index);
 
 private:
+    // asks for and opens the supplier's settings when they are missing
+    bool ensureSupplierConfigured(AbstractSupplier *supplier);
+
     Ui::WizardPageSupplierDataEnter *ui;
     AbstractSupplier *m_selectedSupplier = nullptr;
 

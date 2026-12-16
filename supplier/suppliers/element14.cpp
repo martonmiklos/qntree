@@ -202,3 +202,13 @@ void Element14::setApiKey(const QString &newApiKey)
 {
     m_apiKey = newApiKey;
 }
+
+SupplierSettingsDialog *Element14::createSettingsDialog(InvenTree::CompanyApi *companyApi, QWidget *parent)
+{
+    return new Element14SettingsDialog(companyApi, parent);
+}
+
+bool Element14::credentialsConfigured() const
+{
+    return !m_apiKey.isEmpty() && !m_storeId.isEmpty();
+}

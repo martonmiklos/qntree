@@ -13,6 +13,9 @@ class Element14 : public AbstractSupplier
 public:
     explicit Element14(QObject *parent = nullptr);
     void retrivePart(const QString &partNumber) override;
+    SupplierSettingsDialog *createSettingsDialog(InvenTree::CompanyApi *companyApi,
+                                                 QWidget *parent) override;
+    bool credentialsConfigured() const override;
 
     void loadSettings() override;
     void saveSettings() override;

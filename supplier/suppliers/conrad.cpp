@@ -1,4 +1,5 @@
 #include "conrad.h"
+#include "conradsettingsdialog.h"
 
 #include <QDebug>
 #include <QJsonArray>
@@ -258,3 +259,13 @@ QString Conrad::language() const { return m_language; }
 void Conrad::setLanguage(const QString &newLanguage) { m_language = newLanguage.trimmed(); }
 QString Conrad::customerType() const { return m_customerType; }
 void Conrad::setCustomerType(const QString &newCustomerType) { m_customerType = newCustomerType.trimmed(); }
+
+SupplierSettingsDialog *Conrad::createSettingsDialog(InvenTree::CompanyApi *companyApi, QWidget *parent)
+{
+    return new ConradSettingsDialog(companyApi, parent);
+}
+
+bool Conrad::credentialsConfigured() const
+{
+    return !m_apiKey.isEmpty();
+}

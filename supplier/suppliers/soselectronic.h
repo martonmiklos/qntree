@@ -20,6 +20,9 @@ public:
     void saveSettings() override;
 
     void retrivePart(const QString &partNumber) override;
+    SupplierSettingsDialog *createSettingsDialog(InvenTree::CompanyApi *companyApi,
+                                                 QWidget *parent) override;
+    bool credentialsConfigured() const override;
 
     QString username() const;
     void setUsername(const QString &newUsername);

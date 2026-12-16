@@ -9,6 +9,12 @@
 #include <QSettings>
 #include <QtNetwork/QNetworkAccessManager>
 
+class SupplierSettingsDialog;
+class QWidget;
+namespace InvenTree {
+class CompanyApi;
+}
+
 
 class AbstractSupplier : public QObject
 {
@@ -35,6 +41,19 @@ public:
     }
 
     virtual void retrivePart(const QString &partNumber) = 0;
+
+    // creates the supplier's settings dialog (owned by the parent)
+    virtual SupplierSettingsDialog *createSettingsDialog(InvenTree::CompanyApi *companyApi,
+                                                         QWidget *parent) = 0;
+
+    // true when the supplier's API access data is filled in
+    virtual bool credentialsConfigured() const = 0;
+
+    // everything needed for an import: API access and the InvenTree supplier
+    bool isConfigured() const
+    {
+        return credentialsConfigured() && m_inventreeId > 0;
+    }
 
     QString name()
     {

@@ -12,6 +12,9 @@ class TME : public AbstractSupplier
 public:
     explicit TME(QObject *parent = nullptr);
     void retrivePart(const QString &tmePn) override;
+    SupplierSettingsDialog *createSettingsDialog(InvenTree::CompanyApi *companyApi,
+                                                 QWidget *parent) override;
+    bool credentialsConfigured() const override;
     int pnLengthLimit() const override;
 
     void loadSettings() override;

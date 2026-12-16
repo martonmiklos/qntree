@@ -3,6 +3,7 @@
 
 #include <QGuiApplication>
 #include <QClipboard>
+#include <QMessageBox>
 #include <QMimeData>
 #include <QRegularExpression>
 #include <QThread>
@@ -13,6 +14,7 @@
 
 #include "../supplier/supplierregistry.h"
 #include "../supplier/supplierpart.h"
+#include "../supplier/suppliers/suppliersettingsdialog.h"
 
 WizardPageSupplierDataEnter::WizardPageSupplierDataEnter(InvenTreePartImportWizard *parent)
     : InvenTreePartImportWizardPage(parent)
@@ -51,6 +53,10 @@ bool WizardPageSupplierDataEnter::isComplete() const
 
 bool WizardPageSupplierDataEnter::validatePage()
 {
+    m_selectedSupplier = SupplierRegistry::instance()->getSupplierByUId(ui->comboBoxSupplier->currentData().toString());
+    if (!m_selectedSupplier || !ensureSupplierConfigured(m_selectedSupplier))
+        return false;
+
     QString scannedData = ui->lineEditPartNumber->text().trimmed();
     qreal scannedQuantity = 0;
     bool hasScannedQuantity = false;
@@ -62,7 +68,6 @@ bool WizardPageSupplierDataEnter::validatePage()
         hasScannedQuantity = true;
     }
 
-    m_selectedSupplier = SupplierRegistry::instance()->getSupplierByUId(ui->comboBoxSupplier->currentData().toString());
     const QMetaObject::Connection supplierPartQuery = connect(m_selectedSupplier, &AbstractSupplier::supplierPartRetrived, this, [=](SupplierPart &part) {
         m_partDataRetrived = true;
         m_wizard->setSelectedPart(part);
@@ -261,6 +266,44 @@ void WizardPageSupplierDataEnter::on_comboBoxSupplier_currentIndexChanged(int in
     Q_UNUSED(index)
     auto selectedSupplier = SupplierRegistry::instance()->getSupplierByUId(ui->comboBoxSupplier->currentData().toString());
     ui->lineEditPartNumber->setMaxLength(selectedSupplier->pnLengthLimit());
+}
+
+bool WizardPageSupplierDataEnter::ensureSupplierConfigured(AbstractSupplier *supplier)
+{
+    if (supplier->isConfigured())
+        return true;
+
+    const auto missingSettings = [supplier]() {
+        QStringList missing;
+        if (!supplier->credentialsConfigured())
+            missing << tr("API access data");
+        if (supplier->invenTreeId() <= 0)
+            missing << tr("InvenTree supplier");
+        return missing.join(QStringLiteral(", "));
+    };
+
+    const auto answer = QMessageBox::question(
+        this, tr("Supplier settings"),
+        tr("The settings of the %1 supplier are not set yet (missing: %2). Do you want to set them now?")
+            .arg(supplier->name(), missingSettings()),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
+    if (answer != QMessageBox::Yes)
+        return false;
+
+    SupplierSettingsDialog *dialog = supplier->createSettingsDialog(m_wizard->companyApi(), this);
+    dialog->loadSettings();
+    const bool accepted = dialog->exec() == QDialog::Accepted;
+    dialog->deleteLater();
+    if (!accepted)
+        return false;
+
+    if (!supplier->isConfigured()) {
+        ui->labelMessage->setText(tr("The settings of the %1 supplier are still incomplete (missing: %2).")
+                                      .arg(supplier->name(), missingSettings()));
+        return false;
+    }
+    ui->labelMessage->clear();
+    return true;
 }
 
 AbstractSupplier *WizardPageSupplierDataEnter::selectedSupplier() const
