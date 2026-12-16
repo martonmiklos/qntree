@@ -38,6 +38,7 @@ public:
     int columnCount(const QModelIndex &parent = QModelIndex()) const override;
 
     void setListOnlyManufacturers(bool only);
+    void setListOnlySuppliers(bool only);
 
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
 
@@ -46,6 +47,7 @@ private:
 
     // TODO make filterable by each mfr role...
     bool m_listOnlyManufacturers = true;
+    bool m_listOnlySuppliers = false;
     QList<CompanyDetails> m_companyList;
 
 private slots:

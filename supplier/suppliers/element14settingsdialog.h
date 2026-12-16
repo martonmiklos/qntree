@@ -11,7 +11,7 @@ class Element14SettingsDialog : public SupplierSettingsDialog
     Q_OBJECT
 
 public:
-    explicit Element14SettingsDialog(QWidget *parent = nullptr);
+    explicit Element14SettingsDialog(InvenTree::CompanyApi *companyApi, QWidget *parent = nullptr);
     ~Element14SettingsDialog();
 
     void loadSettings() override;

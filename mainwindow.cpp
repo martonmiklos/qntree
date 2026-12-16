@@ -108,7 +108,7 @@ void MainWindow::updateInvenTreeToken()
 void MainWindow::on_actionMouser_triggered()
 {
     if (!m_mouserSettingsDialog)
-        m_mouserSettingsDialog = new MouserSettingsDialog(this);
+        m_mouserSettingsDialog = new MouserSettingsDialog(m_companyApi, this);
     m_mouserSettingsDialog->loadSettings();
     m_mouserSettingsDialog->show();
 }
@@ -116,7 +116,7 @@ void MainWindow::on_actionMouser_triggered()
 void MainWindow::on_actionTME_triggered()
 {
     if (!m_tmeSettingsDialog)
-        m_tmeSettingsDialog = new TMESettingsDialog(this);
+        m_tmeSettingsDialog = new TMESettingsDialog(m_companyApi, this);
     m_tmeSettingsDialog->loadSettings();
     m_tmeSettingsDialog->show();
 }
@@ -124,7 +124,7 @@ void MainWindow::on_actionTME_triggered()
 void MainWindow::on_actionElement14_triggered()
 {
     if (!m_element14SettingsDialog)
-        m_element14SettingsDialog = new Element14SettingsDialog(this);
+        m_element14SettingsDialog = new Element14SettingsDialog(m_companyApi, this);
     m_element14SettingsDialog->loadSettings();
     m_element14SettingsDialog->show();
 }
@@ -132,7 +132,7 @@ void MainWindow::on_actionElement14_triggered()
 void MainWindow::on_actionSOSElectronic_triggered()
 {
     if (!m_sosElectronicSettingsDialog)
-        m_sosElectronicSettingsDialog = new SOSElectronicSettingsDialog(this);
+        m_sosElectronicSettingsDialog = new SOSElectronicSettingsDialog(m_companyApi, this);
     m_sosElectronicSettingsDialog->loadSettings();
     m_sosElectronicSettingsDialog->show();
 }
@@ -140,7 +140,7 @@ void MainWindow::on_actionSOSElectronic_triggered()
 void MainWindow::on_actionConrad_triggered()
 {
     if (!m_conradSettingsDialog)
-        m_conradSettingsDialog = new ConradSettingsDialog(this);
+        m_conradSettingsDialog = new ConradSettingsDialog(m_companyApi, this);
     m_conradSettingsDialog->loadSettings();
     m_conradSettingsDialog->show();
 }

@@ -26,6 +26,7 @@ SOURCES += \
     db/config_db.cpp \
     dialog.cpp \
     inventreecategorypathlineedit.cpp \
+    inventreecompanybutton.cpp \
     inventreepathlineedit.cpp \
     inventreeprofilemanager.cpp \
     inventreestocklocationpathlineedit.cpp \
@@ -80,6 +81,7 @@ HEADERS += \
     db/config_db.h \
     dialog.h \
     inventreecategorypathlineedit.h \
+    inventreecompanybutton.h \
     inventreepathlineedit.h \
     inventreeprofilemanager.h \
     inventreestocklocationpathlineedit.h \

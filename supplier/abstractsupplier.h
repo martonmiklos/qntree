@@ -69,6 +69,7 @@ public:
         m_settings.beginGroup(m_name);
 
         m_inventreeId = m_settings.value("inventree_id").toInt();
+        m_inventreeName = m_settings.value("inventree_name").toString();
 
         m_settings.endGroup();
         m_settings.endGroup();
@@ -84,6 +85,7 @@ public:
         m_settings.beginGroup(m_name);
 
         m_settings.setValue("inventree_id", m_inventreeId);
+        m_settings.setValue("inventree_name", m_inventreeName);
 
         m_settings.endGroup();
         m_settings.endGroup();
@@ -94,6 +96,17 @@ public:
     void setInventreeId(int newInventreeId)
     {
         m_inventreeId = newInventreeId;
+    }
+
+    // name of the InvenTree company, cached for display only
+    QString invenTreeName() const
+    {
+        return m_inventreeName;
+    }
+
+    void setInventreeName(const QString &newInventreeName)
+    {
+        m_inventreeName = newInventreeName;
     }
 
 signals:
@@ -108,6 +121,7 @@ protected:
     int m_id = -1, m_inventreeId = -1;
     QString m_uuid;
     QString m_name;
+    QString m_inventreeName;
     QSettings m_settings;
     static AbstractSupplier *m_instance;
 };

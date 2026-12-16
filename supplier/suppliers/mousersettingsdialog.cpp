@@ -3,8 +3,8 @@
 
 #include "mouser.h"
 
-MouserSettingsDialog::MouserSettingsDialog(QWidget *parent)
-    : SupplierSettingsDialog(parent)
+MouserSettingsDialog::MouserSettingsDialog(InvenTree::CompanyApi *companyApi, QWidget *parent)
+    : SupplierSettingsDialog(companyApi, parent)
     , ui(new Ui::MouserSettingsDialog)
 {
     ui->setupUi(this);
@@ -21,13 +21,13 @@ void MouserSettingsDialog::loadSettings()
 {
     Mouser::instance()->loadSettings();
     ui->lineEditApiKey->setText(Mouser::instance()->apiKey());
-    ui->spinBoxInvenTreeSupplierId->setValue(Mouser::instance()->invenTreeId());
+    loadInvenTreeSupplier(ui->pushButtonInvenTreeSupplier, Mouser::instance());
 }
 
 void MouserSettingsDialog::saveSettings()
 {
     Mouser::instance()->setApiKey(ui->lineEditApiKey->text());
-    Mouser::instance()->setInventreeId(ui->spinBoxInvenTreeSupplierId->value());
+    saveInvenTreeSupplier(ui->pushButtonInvenTreeSupplier, Mouser::instance());
     Mouser::instance()->saveSettings();
     accept();
 }

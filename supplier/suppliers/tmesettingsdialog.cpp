@@ -4,8 +4,8 @@
 #include "tme.h"
 #include "inventreeprofilemanager.h"
 
-TMESettingsDialog::TMESettingsDialog(QWidget *parent)
-    : SupplierSettingsDialog(parent)
+TMESettingsDialog::TMESettingsDialog(InvenTree::CompanyApi *companyApi, QWidget *parent)
+    : SupplierSettingsDialog(companyApi, parent)
     , ui(new Ui::TMESettingsDialog)
 {
     ui->setupUi(this);
@@ -27,7 +27,7 @@ void TMESettingsDialog::loadSettings()
     ui->lineEditCountry->setText(TME::instance()->country());
     ui->lineEditLanguage->setText(TME::instance()->language());
     ui->lineEditCurrency->setText(TME::instance()->currency());
-    ui->spinBoxInvenTreeSupplierId->setValue(TME::instance()->invenTreeId());
+    loadInvenTreeSupplier(ui->pushButtonInvenTreeSupplier, TME::instance());
 }
 
 void TMESettingsDialog::saveSettings()
@@ -37,7 +37,7 @@ void TMESettingsDialog::saveSettings()
     TME::instance()->setCountry(ui->lineEditCountry->text());
     TME::instance()->setLanguage(ui->lineEditLanguage->text());
     TME::instance()->setCurrency(ui->lineEditCurrency->text());
-    TME::instance()->setInventreeId(ui->spinBoxInvenTreeSupplierId->value());
+    saveInvenTreeSupplier(ui->pushButtonInvenTreeSupplier, TME::instance());
     TME::instance()->saveSettings();
     accept();
 }

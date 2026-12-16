@@ -18,6 +18,10 @@ void InvenTreeCompanyModel::update()
         isManufacturer.m_Value = true;
         isManufacturer.m_hasValue = true;
     }
+    if (m_listOnlySuppliers) {
+        isSupplier.m_Value = true;
+        isSupplier.m_hasValue = true;
+    }
     connect(m_api, &InvenTree::CompanyApi::companyListSignal, this, &InvenTreeCompanyModel::companyListReceived);
     m_api->companyList(std::numeric_limits<qint32>().max(),
                        isActive,
@@ -72,6 +76,15 @@ int InvenTreeCompanyModel::columnCount(const QModelIndex &parent) const
 void InvenTreeCompanyModel::setListOnlyManufacturers(bool only)
 {
     m_listOnlyManufacturers = only;
+    if (only)
+        m_listOnlySuppliers = false;
+}
+
+void InvenTreeCompanyModel::setListOnlySuppliers(bool only)
+{
+    m_listOnlySuppliers = only;
+    if (only)
+        m_listOnlyManufacturers = false;
 }
 
 QVariant InvenTreeCompanyModel::data(const QModelIndex &index, int role) const

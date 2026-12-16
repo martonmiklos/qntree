@@ -11,7 +11,7 @@ class TMESettingsDialog : public SupplierSettingsDialog
     Q_OBJECT
 
 public:
-    explicit TMESettingsDialog(QWidget *parent = nullptr);
+    explicit TMESettingsDialog(InvenTree::CompanyApi *companyApi, QWidget *parent = nullptr);
     ~TMESettingsDialog();
 
     void loadSettings() override;

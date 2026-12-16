@@ -77,16 +77,12 @@
      <item row="5" column="0">
       <widget class="QLabel" name="labelInvenTreeSupplierId">
        <property name="text">
-        <string>InvenTree supplier ID:</string>
+        <string>InvenTree supplier:</string>
        </property>
       </widget>
      </item>
      <item row="5" column="1">
-      <widget class="QSpinBox" name="spinBoxInvenTreeSupplierId">
-       <property name="maximum">
-        <number>10000000</number>
-       </property>
-      </widget>
+      <widget class="InvenTreeCompanyButton" name="pushButtonInvenTreeSupplier"/>
      </item>
      <item row="6" column="1">
       <widget class="QCheckBox" name="checkBoxGrossPrices">
@@ -109,6 +105,13 @@
    </item>
   </layout>
  </widget>
+ <customwidgets>
+  <customwidget>
+   <class>InvenTreeCompanyButton</class>
+   <extends>QPushButton</extends>
+   <header>inventreecompanybutton.h</header>
+  </customwidget>
+ </customwidgets>
  <resources/>
  <connections/>
 </ui>

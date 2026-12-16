@@ -17,6 +17,8 @@ public:
     ~DialogSelectInvenTreeCompany();
 
     void listOnlyManufacturers(bool filter);
+    void listOnlySuppliers(bool filter = true);
+    void setFilterText(const QString &filter);
     void update();
 
 private slots:
@@ -24,6 +26,9 @@ private slots:
     void on_lineEditFilter_textChanged(const QString &arg1);
 
 private:
+    void emitSelection(const QModelIndex &proxyIndex);
+    void selectSingleMatch();
+
     Ui::DialogSelectInvenTreeCompany *ui;
     InvenTreeCompanyModel *m_model = nullptr;
     QSortFilterProxyModel *m_proxyModel = nullptr;

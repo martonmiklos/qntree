@@ -12,7 +12,7 @@ class MouserSettingsDialog : public SupplierSettingsDialog
     Q_OBJECT
 
 public:
-    explicit MouserSettingsDialog(QWidget *parent = nullptr);
+    explicit MouserSettingsDialog(InvenTree::CompanyApi *companyApi, QWidget *parent = nullptr);
     ~MouserSettingsDialog();
 
     void loadSettings() override;

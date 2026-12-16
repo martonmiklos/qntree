@@ -34,6 +34,17 @@ DialogSelectInvenTreeCompany::DialogSelectInvenTreeCompany(InvenTree::CompanyApi
                 ui->labelError->setText(error_str);
             });
 
+    // OK selects the current row (double click does the same)
+    connect(ui->buttonBox, &QDialogButtonBox::accepted, this, [this]() {
+        const QModelIndex current = ui->tableViewCompanyList->currentIndex();
+        if (!current.isValid())
+            return;
+        emitSelection(current);
+    });
+
+    // when the list arrives and the filter leaves a single company, preselect it
+    connect(m_model, &QAbstractItemModel::modelReset, this, &DialogSelectInvenTreeCompany::selectSingleMatch);
+
     ui->lineEditFilter->clear();
 }
 
@@ -47,6 +58,23 @@ void DialogSelectInvenTreeCompany::listOnlyManufacturers(bool filter)
     m_model->setListOnlyManufacturers(filter);
 }
 
+void DialogSelectInvenTreeCompany::listOnlySuppliers(bool filter)
+{
+    m_model->setListOnlySuppliers(filter);
+}
+
+void DialogSelectInvenTreeCompany::setFilterText(const QString &filter)
+{
+    ui->lineEditFilter->setText(filter);
+    ui->lineEditFilter->selectAll();
+}
+
+void DialogSelectInvenTreeCompany::selectSingleMatch()
+{
+    if (m_proxyModel->rowCount() == 1)
+        ui->tableViewCompanyList->setCurrentIndex(m_proxyModel->index(0, InvenTreeCompanyModel::CompanyName));
+}
+
 void DialogSelectInvenTreeCompany::update()
 {
     m_model->update();
@@ -54,14 +82,19 @@ void DialogSelectInvenTreeCompany::update()
 
 void DialogSelectInvenTreeCompany::on_tableViewCompanyList_doubleClicked(const QModelIndex &index)
 {
-    const QModelIndex srcIndex = m_proxyModel->mapToSource(index);
+    emitSelection(index);
+}
+
+void DialogSelectInvenTreeCompany::emitSelection(const QModelIndex &proxyIndex)
+{
+    const QModelIndex srcIndex = m_proxyModel->mapToSource(proxyIndex);
 
     emit companySelected(
         m_model->data(m_model->index(srcIndex.row(), InvenTreeCompanyModel::Id)).toInt(),
         m_model->data(m_model->index(srcIndex.row(), InvenTreeCompanyModel::CompanyName)).toString()
         );
 
-    close();
+    accept();
 }
 
 void DialogSelectInvenTreeCompany::on_lineEditFilter_textChanged(const QString &arg1)
@@ -70,4 +103,5 @@ void DialogSelectInvenTreeCompany::on_lineEditFilter_textChanged(const QString &
     // and do a "contains" match.
     QRegularExpression re(QRegularExpression::escape(arg1), QRegularExpression::CaseInsensitiveOption);
     m_proxyModel->setFilterRegularExpression(re);
+    selectSingleMatch();
 }
