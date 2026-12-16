@@ -11,8 +11,10 @@ using namespace InvenTree;
 #include "db/config_db.h"
 
 #include "inventreesettingsdialog.h"
+#include "supplier/suppliers/conradsettingsdialog.h"
 #include "supplier/suppliers/element14settingsdialog.h"
 #include "supplier/suppliers/mousersettingsdialog.h"
+#include "supplier/suppliers/soselectronicsettingsdialog.h"
 #include "supplier/suppliers/tmesettingsdialog.h"
 
 #include <QUrl>
@@ -125,4 +127,20 @@ void MainWindow::on_actionElement14_triggered()
         m_element14SettingsDialog = new Element14SettingsDialog(this);
     m_element14SettingsDialog->loadSettings();
     m_element14SettingsDialog->show();
+}
+
+void MainWindow::on_actionSOSElectronic_triggered()
+{
+    if (!m_sosElectronicSettingsDialog)
+        m_sosElectronicSettingsDialog = new SOSElectronicSettingsDialog(this);
+    m_sosElectronicSettingsDialog->loadSettings();
+    m_sosElectronicSettingsDialog->show();
+}
+
+void MainWindow::on_actionConrad_triggered()
+{
+    if (!m_conradSettingsDialog)
+        m_conradSettingsDialog = new ConradSettingsDialog(this);
+    m_conradSettingsDialog->loadSettings();
+    m_conradSettingsDialog->show();
 }

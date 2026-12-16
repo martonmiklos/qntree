@@ -52,6 +52,8 @@
     <addaction name="actionMouser"/>
     <addaction name="actionTME"/>
     <addaction name="actionElement14"/>
+    <addaction name="actionSOSElectronic"/>
+    <addaction name="actionConrad"/>
    </widget>
    <addaction name="menuFile"/>
    <addaction name="menuSettings"/>
@@ -75,6 +77,16 @@
   <action name="actionElement14">
    <property name="text">
     <string>element14</string>
+   </property>
+  </action>
+  <action name="actionSOSElectronic">
+   <property name="text">
+    <string>SOS electronic</string>
+   </property>
+  </action>
+  <action name="actionConrad">
+   <property name="text">
+    <string>Conrad</string>
    </property>
   </action>
  </widget>

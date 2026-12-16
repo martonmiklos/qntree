@@ -2,6 +2,10 @@ QT       += core gui widgets network
 
 CONFIG += c++17
 
+# Overridden by the release workflow: qmake VERSION=x.y.z
+isEmpty(VERSION): VERSION = 0.0.0
+DEFINES += QNTREE_VERSION=\\\"$$VERSION\\\"
+
 
 # You can make your code fail to compile if it uses deprecated APIs.
 # In order to do so, uncomment the following line.
@@ -32,12 +36,18 @@ SOURCES += \
     supplier/supplierpart.cpp \
     supplier/supplierpartproperty.cpp \
     supplier/supplierregistry.cpp \
+    supplier/suppliers/conrad.cpp \
+    supplier/suppliers/conradpart.cpp \
+    supplier/suppliers/conradsettingsdialog.cpp \
     supplier/suppliers/element14.cpp \
     supplier/suppliers/element14part.cpp \
     supplier/suppliers/element14settingsdialog.cpp \
     supplier/suppliers/mouser.cpp \
     supplier/suppliers/mousersettingsdialog.cpp \
     supplier/suppliers/mouserpart.cpp \
+    supplier/suppliers/soselectronic.cpp \
+    supplier/suppliers/soselectronicpart.cpp \
+    supplier/suppliers/soselectronicsettingsdialog.cpp \
     supplier/suppliers/tme.cpp \
     supplier/suppliers/tmesettingsdialog.cpp \
     supplier/suppliers/tmepart.cpp \
@@ -81,12 +91,18 @@ HEADERS += \
     supplier/supplierpart.h \
     supplier/supplierpartproperty.h \
     supplier/supplierregistry.h \
+    supplier/suppliers/conrad.h \
+    supplier/suppliers/conradpart.h \
+    supplier/suppliers/conradsettingsdialog.h \
     supplier/suppliers/element14.h \
     supplier/suppliers/element14part.h \
     supplier/suppliers/element14settingsdialog.h \
     supplier/suppliers/mouser.h \
     supplier/suppliers/mousersettingsdialog.h \
     supplier/suppliers/mouserpart.h \
+    supplier/suppliers/soselectronic.h \
+    supplier/suppliers/soselectronicpart.h \
+    supplier/suppliers/soselectronicsettingsdialog.h \
     supplier/suppliers/suppliersettingsdialog.h \
     supplier/suppliers/tme.h \
     supplier/suppliers/tmesettingsdialog.h \
@@ -117,8 +133,10 @@ FORMS += \
     inventreepartimportwizard.ui \
     inventreesettingsdialog.ui \
     mainwindow.ui \
+    supplier/suppliers/conradsettingsdialog.ui \
     supplier/suppliers/element14settingsdialog.ui \
     supplier/suppliers/mousersettingsdialog.ui \
+    supplier/suppliers/soselectronicsettingsdialog.ui \
     supplier/suppliers/tmesettingsdialog.ui \
     wizard/stocklinewidget.ui \
     wizard/wizardpageattachments.ui \

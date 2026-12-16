@@ -130,3 +130,8 @@ compile_commands.json
 *_qmlcache.qrc
 
 build/*
+
+# Installer build outputs
+installer/packages/*/data/
+/repository/
+/site/

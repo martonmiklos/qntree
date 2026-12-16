@@ -17,6 +17,8 @@ class InventreeSettingsDialog;
 class MouserSettingsDialog;
 class TMESettingsDialog;
 class Element14SettingsDialog;
+class SOSElectronicSettingsDialog;
+class ConradSettingsDialog;
 
 class MainWindow : public QMainWindow
 {
@@ -33,6 +35,8 @@ private slots:
     void on_actionMouser_triggered();
     void on_actionTME_triggered();
     void on_actionElement14_triggered();
+    void on_actionSOSElectronic_triggered();
+    void on_actionConrad_triggered();
 
     void updateInvenTreeToken();
 
@@ -48,4 +52,6 @@ private:
     MouserSettingsDialog *m_mouserSettingsDialog = nullptr;
     TMESettingsDialog *m_tmeSettingsDialog = nullptr;
     Element14SettingsDialog *m_element14SettingsDialog = nullptr;
+    SOSElectronicSettingsDialog *m_sosElectronicSettingsDialog = nullptr;
+    ConradSettingsDialog *m_conradSettingsDialog = nullptr;
 };

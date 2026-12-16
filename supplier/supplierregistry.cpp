@@ -2,6 +2,8 @@
 #include "suppliers/element14.h"
 #include "suppliers/mouser.h"
 #include "suppliers/tme.h"
+#include "suppliers/soselectronic.h"
+#include "suppliers/conrad.h"
 
 SupplierRegistry::SupplierRegistry(QObject *parent) :
     QObjectSingleton<SupplierRegistry>(parent)
@@ -9,6 +11,8 @@ SupplierRegistry::SupplierRegistry(QObject *parent) :
     m_suppliers.append(TME::instance(this));
     m_suppliers.append(Mouser::instance(this));
     m_suppliers.append(Element14::instance(this));
+    m_suppliers.append(SOSElectronic::instance(this));
+    m_suppliers.append(Conrad::instance(this));
 }
 
 QList<QPair<QString, QString> > SupplierRegistry::getSuppliersDisplayInfo()
