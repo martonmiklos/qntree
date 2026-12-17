@@ -22,6 +22,7 @@ public:
     explicit WizardPageStockAndPricing(InvenTreePartImportWizard *parent = nullptr);
     ~WizardPageStockAndPricing();
     bool isComplete() const override;
+    bool validatePage() override;
     void update() override;
     QString summary() const override;
 

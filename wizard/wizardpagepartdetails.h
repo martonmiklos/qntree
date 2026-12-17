@@ -20,12 +20,17 @@ public:
     ~WizardPagePartDetails();
 
     void update() override;
+    void supplierPartChanged();
     void saveMapping();
 
     void setSupplierUuid(const QString &newSupplierUuid);
 
     int invenTreeTargetCategoryPk() const;
     int invenTreeTargetCategoryDefaultLocationPk() const;
+
+    QString partName() const;
+    QString partIpn() const;
+    QString partDescription() const;
 
     QString summary() const override;
 
@@ -40,13 +45,16 @@ private:
     int m_invenTreeManufacturerPk = -1;
     QString m_invenTreeManufacturerName;
     QString m_supplierUuid;
+    bool m_supplierPartChanged = true;
 
     bool validatePage() override;
+    bool checkIpn();
     bool isComplete() const override;
     Nut::Row<SupplierCategoryMap> findSavedCategoryBinding(int supplierId, const SupplierPart &part);
     QString supplierCategoryMapKey(const SupplierPart &part);
 
 private slots:
+    void on_lineEditName_textChanged(const QString &text);
     void checkCategorySelection(InvenTree::Category &category);
     void categoryDetailsRetrived(InvenTree::Category category);
     void on_toolButtonEditInventTreeCategory_clicked();

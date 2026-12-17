@@ -96,6 +96,7 @@ InvenTreePartImportWizard::~InvenTreePartImportWizard()
 void InvenTreePartImportWizard::setSelectedPart(SupplierPart &part)
 {
     m_selectedPart = part;
+    m_partDetailsPage->supplierPartChanged();
 }
 
 InvenTree::PartApi *InvenTreePartImportWizard::partApi() const
@@ -134,12 +135,12 @@ void InvenTreePartImportWizard::initNewInvenTreePart(InvenTree::Part *part)
         })*/
 
     part->fromJson(QString()); // reset all fields
-    part->setName(m_selectedPart.name());
-    part->setDescription(m_selectedPart.description());
+    part->setName(m_partDetailsPage->partName());
+    part->setDescription(m_partDetailsPage->partDescription());
     part->setCategory(m_partDetailsPage->invenTreeTargetCategoryPk());
     part->setKeywords(m_partDetailsPage->ui->lineEditKeyWords->text());
     part->setRevision(m_partDetailsPage->ui->lineEditRevision->text());
-    // TODO IPN???
+    part->setIpn(m_partDetailsPage->partIpn());
     part->setActive(true);
     part->setComponent(true);
     part->setPurchaseable(true);

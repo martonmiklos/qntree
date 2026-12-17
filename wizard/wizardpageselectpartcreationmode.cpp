@@ -4,6 +4,8 @@
 #include "inventreepartimportwizard.h"
 #include "InvenTree_dialogs/dialogselectinventreestocklocation.h"
 
+#include <QMessageBox>
+
 WizardPageSelectPartCreationMode::WizardPageSelectPartCreationMode(InvenTreePartImportWizard *parent)
     : InvenTreePartImportWizardPage(parent)
     , ui(new Ui::WizardPageSelectPartCreationMode)
@@ -96,8 +98,10 @@ bool WizardPageSelectPartCreationMode::onlyStockAddSelected() const
 bool WizardPageSelectPartCreationMode::validatePage()
 {
     if (ui->radioButtonOnlyAddStock->isChecked()) {
-        if (m_selectedTargetStockLocation == -1)
+        if (m_selectedTargetStockLocation <= 0) {
+            QMessageBox::warning(this, tr("Stock location"), tr("Please select a location for the stock item."));
             return false;
+        }
     }
     return true;
 }

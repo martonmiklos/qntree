@@ -9,6 +9,7 @@
 #include "db/config_db.h"
 #include "inventreeprofilemanager.h"
 
+#include <QEventLoop>
 #include <QMessageBox>
 #include <QMenu>
 #include <QFileDialog>
@@ -18,6 +19,7 @@
 #include <QSignalBlocker>
 #include <QStandardPaths>
 #include <QStyle>
+#include <QTimer>
 
 WizardPagePartDetails::WizardPagePartDetails(InvenTree::PartApi *api, InvenTreePartImportWizard *parent)
     : InvenTreePartImportWizardPage(parent),
@@ -84,11 +86,22 @@ QString WizardPagePartDetails::supplierCategoryMapKey(const SupplierPart &part)
     return part.categoryName().trimmed();
 }
 
+void WizardPagePartDetails::supplierPartChanged()
+{
+    m_supplierPartChanged = true;
+}
+
 void WizardPagePartDetails::update()
 {
+    // keep the user's edits when returning to this page with the same part
+    if (!m_supplierPartChanged)
+        return;
+    m_supplierPartChanged = false;
+
+    ui->lineEditName->setText(m_wizard->m_selectedPart.name());
     ui->lineEditIPN->setText(m_wizard->m_selectedPart.name());
     ui->labelSupplierCategory->setText(m_wizard->m_selectedPart.categoryName());
-    ui->textEditDescription->setText(m_wizard->m_selectedPart.description());
+    ui->textEditDescription->setPlainText(m_wizard->m_selectedPart.description());
     ui->lineEditUnit->setText(m_wizard->m_selectedPart.unit());
     leaveCropMode();
     ui->widgetPartImage->setImage(m_wizard->m_selectedPart.image());
@@ -250,19 +263,42 @@ int WizardPagePartDetails::invenTreeTargetCategoryDefaultLocationPk() const
     return m_invenTreeTargetCategoryDefaultLocationPk;
 }
 
+QString WizardPagePartDetails::partName() const
+{
+    return ui->lineEditName->text().trimmed();
+}
+
+QString WizardPagePartDetails::partIpn() const
+{
+    return ui->lineEditIPN->text().trimmed();
+}
+
+QString WizardPagePartDetails::partDescription() const
+{
+    return ui->textEditDescription->toPlainText().trimmed();
+}
+
+void WizardPagePartDetails::on_lineEditName_textChanged(const QString &text)
+{
+    Q_UNUSED(text)
+    emit completeChanged();
+}
+
 QString WizardPagePartDetails::summary() const
 {
     QString ret;
     ret.append(tr("<b>Create new part:</b>"
                   "<ul>"
-                  "<li>IPN: %1</li>"
-                  "<li>Description: %2</li>"
-                  "<li>Category: %3</li>"
-                  "<li>Keywords: %4</li>"
-                  "<li>Unit: %5</li>"
+                  "<li>Name: %1</li>"
+                  "<li>IPN: %2</li>"
+                  "<li>Description: %3</li>"
+                  "<li>Category: %4</li>"
+                  "<li>Keywords: %5</li>"
+                  "<li>Unit: %6</li>"
                   "</ul>")
-                   .arg(ui->lineEditIPN->text(),
-                        ui->textEditDescription->toPlainText(),
+                   .arg(partName().toHtmlEscaped(),
+                        partIpn().toHtmlEscaped(),
+                        partDescription().toHtmlEscaped(),
                         ui->labelInvenTreeSelectedCategory->toolTip(),
                         ui->lineEditKeyWords->text(),
                         ui->lineEditUnit->text()));
@@ -285,11 +321,81 @@ void WizardPagePartDetails::on_toolButtonEditInventTreeCategory_clicked()
 
 bool WizardPagePartDetails::validatePage()
 {
-    return m_invenTreeTargetCategoryPk != -1 || m_wizard->m_selectedPart.existingPk() != 0;
+    constexpr int maxDescriptionLength = 250; // limit of the InvenTree API
+    if (partDescription().length() > maxDescriptionLength) {
+        QMessageBox::warning(this, tr("Description"),
+                             tr("The description is too long: %1 characters, the maximum is %2.")
+                                 .arg(partDescription().length()).arg(maxDescriptionLength));
+        ui->textEditDescription->setFocus();
+        return false;
+    }
+    return isComplete() && checkIpn();
+}
+
+// Looks for existing parts with the same IPN, returns true if the import can continue
+bool WizardPagePartDetails::checkIpn()
+{
+    constexpr int timeoutMs = 10000;
+
+    const QString ipn = partIpn();
+    if (ipn.isEmpty())
+        return true;
+
+    QString error = tr("The InvenTree server did not respond in time.");
+    QStringList existingParts;
+    int existingCount = 0;
+
+    QEventLoop loop;
+    const auto listConnection = connect(m_partApi, &InvenTree::PartApi::partListSignal, &loop,
+                                        [&](InvenTree::PaginatedPartList summary) {
+        error.clear();
+        existingCount = summary.getCount();
+        const auto results = summary.getResults();
+        for (const auto &part : results)
+            existingParts << part.getName();
+        loop.quit();
+    });
+    const auto errorConnection = connect(m_partApi, &InvenTree::PartApi::partListSignalError, &loop,
+                                         [&](InvenTree::PaginatedPartList, QNetworkReply::NetworkError, const QString &errorStr) {
+        error = errorStr;
+        loop.quit();
+    });
+    QTimer::singleShot(timeoutMs, &loop, &QEventLoop::quit);
+
+    setCursor(Qt::WaitCursor);
+    m_partApi->partList(5, InvenTree::OptionalParam<QString>(ipn));
+    loop.exec(QEventLoop::ExcludeUserInputEvents);
+    unsetCursor();
+    disconnect(listConnection);
+    disconnect(errorConnection);
+
+    if (!error.isEmpty()) {
+        QMessageBox::warning(this, tr("IPN check"), tr("Could not check the IPN in InvenTree:\n%1").arg(error));
+        return false;
+    }
+    if (existingCount == 0)
+        return true;
+
+    if (existingCount > existingParts.count())
+        existingParts << QStringLiteral("...");
+    const auto answer = QMessageBox::question(
+        this, tr("IPN check"),
+        tr("The %1 IPN is already used in InvenTree by:\n%2\n\nDo you want to continue with this IPN?")
+            .arg(ipn, existingParts.join('\n')),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+    if (answer == QMessageBox::Yes)
+        return true;
+
+    ui->lineEditIPN->setFocus();
+    ui->lineEditIPN->selectAll();
+    return false;
 }
 
 bool WizardPagePartDetails::isComplete() const
 {
+    if (partName().isEmpty())
+        return false;
+
     return m_invenTreeTargetCategoryPk != -1 || m_wizard->m_selectedPart.existingPk() != 0;
 }
 

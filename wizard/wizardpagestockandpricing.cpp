@@ -3,6 +3,8 @@
 
 #include "stocklinewidget.h"
 
+#include <QMessageBox>
+
 WizardPageStockAndPricing::WizardPageStockAndPricing(InvenTreePartImportWizard *parent)
     : InvenTreePartImportWizardPage(parent)
     , ui(new Ui::WizardPageStockAndPricing)
@@ -42,6 +44,18 @@ bool WizardPageStockAndPricing::isComplete() const
             return false;
     }
     return true;
+}
+
+bool WizardPageStockAndPricing::validatePage()
+{
+    for (auto line : std::as_const(m_stockLines)) {
+        if (line->create() && line->selectedLocationPk() <= 0) {
+            QMessageBox::warning(this, tr("Stock location"),
+                                 tr("Please select a location for every stock item to be created."));
+            return false;
+        }
+    }
+    return isComplete();
 }
 
 void WizardPageStockAndPricing::update()
@@ -175,6 +189,7 @@ void WizardPageStockAndPricing::addNewLineWidget()
 
 void WizardPageStockAndPricing::quantityChanged()
 {
+    emit completeChanged();
     if (m_priceWasEdited)
         return;
     updatePriceFromPriceBreaks();
