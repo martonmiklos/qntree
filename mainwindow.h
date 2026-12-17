@@ -29,7 +29,6 @@ public:
     ~MainWindow();
 
 private slots:
-    void on_pushButtonConnect_clicked();
     void on_pushButtonImportParts_clicked();
     void on_actionInvenTree_access_triggered();
     void on_actionMouser_triggered();

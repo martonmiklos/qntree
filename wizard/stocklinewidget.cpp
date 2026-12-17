@@ -50,7 +50,7 @@ void StockLineWidget::setQtySuffix(const QString &suffix)
 
 void StockLineWidget::setAsDefaultLocation(bool defaultLocation)
 {
-    ui->checkBoxCreateStock->setChecked(defaultLocation);
+    ui->checkBoxMakeStockLocationDefault->setChecked(defaultLocation);
 }
 
 bool StockLineWidget::isDefaultLocation() const

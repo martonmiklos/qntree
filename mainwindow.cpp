@@ -56,13 +56,6 @@ MainWindow::~MainWindow()
     delete ui;
 }
 
-
-void MainWindow::on_pushButtonConnect_clicked()
-{
-    m_partApi->partCategoryParametersList(1000, 0);
-}
-
-
 void MainWindow::on_pushButtonImportParts_clicked()
 {
     openImportWizard();

@@ -162,9 +162,9 @@ void WizardPageStockAndPricing::addNewLineWidget()
         addNewLineWidget();
     });
 
-    connect(lineWidget, &StockLineWidget::setAsDefaultLocation, this, [=]() {
+    connect(lineWidget, &StockLineWidget::setAsDefault, this, [=]() {
         for (auto line : m_stockLines) {
-            if (line != this->sender()) {
+            if (line != lineWidget) {
                 line->setAsDefaultLocation(false);
             }
         }
