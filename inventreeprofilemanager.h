@@ -2,6 +2,7 @@
 
 #include <QString>
 #include <QSettings>
+#include <QUrl>
 
 class InvenTreeProfileManager
 {
@@ -14,6 +15,9 @@ public:
     static void setCurrentInstanceUuid(const QString &uuid);
 
     static QList <QPair<QString, QString>> availableProfiles();
+
+    // URL of a page on the web UI of the currently selected InvenTree instance
+    static QUrl webUrl(const QString &page);
 
 private:
     static InvenTreeProfileManager *m_instance;

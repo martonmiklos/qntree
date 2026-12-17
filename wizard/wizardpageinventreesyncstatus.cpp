@@ -3,6 +3,7 @@
 
 #include "ui_wizardpagesummary.h"
 #include "wizardpagesummary.h"
+#include "inventreeprofilemanager.h"
 
 #include <QDesktopServices>
 
@@ -68,7 +69,11 @@ void WizardPageInvenTreeSyncStatus::stateChanged(InvenTreePartImportWizard::Uplo
 
     if (newState == InvenTreePartImportWizard::Finished) {
         if (m_wizard->m_summaryPage->ui->checkBoxOpenInInvenTree->isChecked()) {
-            QDesktopServices::openUrl(QUrl("http://localhost:8000/web/part/" + QString::number(m_wizard->uploadedPartPk()) + "/details")); // FIXME
+            const int stockItemPk = m_wizard->uploadedStockItemPk();
+            const QString path = m_wizard->m_addOnlyStockItem && stockItemPk != -1
+                                     ? QString("stock/item/%1/details").arg(stockItemPk)
+                                     : QString("part/%1/details").arg(m_wizard->uploadedPartPk());
+            QDesktopServices::openUrl(InvenTreeProfileManager::webUrl(path));
         }
         m_completed = true;
         emit completeChanged();

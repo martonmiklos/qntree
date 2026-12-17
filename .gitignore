@@ -135,3 +135,5 @@ build/*
 installer/packages/*/data/
 /repository/
 /site/
+
+.qtc_clangd/

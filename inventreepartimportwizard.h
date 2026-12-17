@@ -101,6 +101,7 @@ public:
 
     void startUpload();
     quint32 uploadedPartPk() const;
+    int uploadedStockItemPk() const;
     QSet<UploadState> plannedUploadStates();
 
 signals:
@@ -141,6 +142,7 @@ protected:
     UploadState m_uploadState = Idle;
     QList<InvenTree::Attachment> m_uploadAttachments;
     int m_stockItemCreationLeft = 0;
+    int m_uploadedStockItemPk = -1;
     int m_defaultLocationId = -1;
     int m_paramsCreationLeft = 0;
     int m_priceBreakLeft = 0;

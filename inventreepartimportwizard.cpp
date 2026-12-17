@@ -314,8 +314,9 @@ void InvenTreePartImportWizard::downloadToTempFile(const QString &sourceUrl, con
 void InvenTreePartImportWizard::startUpload()
 {
     m_uploadState = Idle;
+    m_uploadedStockItemPk = -1;
     if (m_addOnlyStockItem) {
-        m_uploadPart.setPk(m_partSelectionModePage->selectedTargetStockLocation());
+        m_uploadPart.setPk(m_partSelectionModePage->selectedTargetPart());
         createStockItems();
     } else {
         initNewInvenTreePart(&m_uploadPart);
@@ -370,6 +371,11 @@ void InvenTreePartImportWizard::advanceUploadState(UploadState newState)
 quint32 InvenTreePartImportWizard::uploadedPartPk() const
 {
     return m_uploadPart.getPk();
+}
+
+int InvenTreePartImportWizard::uploadedStockItemPk() const
+{
+    return m_uploadedStockItemPk;
 }
 
 void InvenTreePartImportWizard::partCreateError(InvenTree::Part , QNetworkReply::NetworkError, const QString &error_str)
@@ -549,6 +555,9 @@ void InvenTreePartImportWizard::stockItemCreateError(QList<InvenTree::StockItem>
 
 void InvenTreePartImportWizard::stockItemCreated(QList<InvenTree::StockItem> summary)
 {
+    if (!summary.isEmpty())
+        m_uploadedStockItemPk = summary.first().getPk();
+
     m_stockItemCreationLeft--;
     if (m_stockItemCreationLeft == 0) {
         disconnect(stockApi(), nullptr, this, nullptr);

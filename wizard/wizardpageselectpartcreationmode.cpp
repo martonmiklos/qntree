@@ -63,6 +63,11 @@ void WizardPageSelectPartCreationMode::setTargetPart(int pk)
     m_selectedTargetPart = pk;
 }
 
+int WizardPageSelectPartCreationMode::selectedTargetPart() const
+{
+    return m_selectedTargetPart;
+}
+
 int WizardPageSelectPartCreationMode::selectedTargetStockLocation() const
 {
     return m_selectedTargetStockLocation;

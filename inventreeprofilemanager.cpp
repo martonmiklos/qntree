@@ -1,5 +1,7 @@
 #include "inventreeprofilemanager.h"
 
+#include "inventreesettingsdialog.h"
+
 #include <QUuid>
 
 InvenTreeProfileManager* InvenTreeProfileManager::m_instance = nullptr;
@@ -68,4 +70,17 @@ QList<QPair<QString, QString>> InvenTreeProfileManager::availableProfiles()
     return ret;
 }
 
+QUrl InvenTreeProfileManager::webUrl(const QString &page)
+{
+    m_settings->beginGroup("InvenTreeProfiles");
+    m_settings->beginGroup(m_currentInstanceUuid);
+    QUrl url(m_settings->value(InventreeSettingsDialog::KEY_SERVER).toString().trimmed());
+    m_settings->endGroup();
+    m_settings->endGroup();
 
+    QString path = url.path();
+    if (!path.endsWith('/'))
+        path.append('/');
+    url.setPath(path + "web/" + page);
+    return url;
+}

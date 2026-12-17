@@ -22,6 +22,7 @@ public:
     void setQuantity(double qty);
     void setTargetPart(int pk);
 
+    int selectedTargetPart() const;
     int selectedTargetStockLocation() const;
     QString summary() const override;
     bool onlyStockAddSelected() const;
